@@ -8,6 +8,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import com.akkkka.module.support.pay.constant.PayBizTypeEnum;
+import com.akkkka.module.support.pay.constant.PayChannelEnum;
+import com.akkkka.module.support.pay.domain.entity.ChannelBillEntity;
+import com.akkkka.module.support.pay.manager.ChannelBillManager;
+
 import lombok.Data;
 
 /**
@@ -20,7 +25,8 @@ import lombok.Data;
  *   渠道侧不可能给出「支付成功」的结论（防伪造的第二道闸）；
  *   回调商户号与预支付单不一致同样拒绝（防串户）
  * <p>
- * 仅 mock 渠道注册；内存存储、重启即清空（开发环境语义）
+ * 仅 mock 渠道注册；预支付单内存存储、重启即清空（开发环境语义）；
+ * 渠道侧收款/退款完成时同步落 channel_bill 渠道账单（重启不丢），供对账取渠道侧账
  *
  * @Author akkkka114514
  * @Date 2026-10-02
@@ -37,6 +43,12 @@ public class MockChannelLedger {
     private final Map<String, MockPrepayOrder> prepayById = new ConcurrentHashMap<>();
 
     private final Map<String, MockPrepayOrder> prepayByOrderNo = new ConcurrentHashMap<>();
+
+    private final ChannelBillManager channelBillManager;
+
+    public MockChannelLedger(ChannelBillManager channelBillManager) {
+        this.channelBillManager = channelBillManager;
+    }
 
     /**
      * 创建/获取渠道预支付单：同订单重复 prepay 幂等返回同一预支付单
@@ -80,8 +92,25 @@ public class MockChannelLedger {
             }
             prepay.setPayTime(LocalDateTime.now());
             prepay.setChannelOrderNo(CHANNEL_ORDER_NO_PREFIX + prepay.getOrderNo());
+            // 渠道侧收款完成即落渠道账单：无论后续回调是否投递/丢失（回调丢失正是对账要发现的缺口）
+            recordPayBill(prepay);
             return true;
         }
+    }
+
+    /**
+     * 记渠道侧支付账单：billNo 取渠道流水号，tradeTime 取渠道支付时间（与回调携带时间同源）
+     */
+    private void recordPayBill(MockPrepayOrder prepay) {
+        ChannelBillEntity bill = new ChannelBillEntity();
+        bill.setBillNo(prepay.getChannelOrderNo());
+        bill.setBizType(PayBizTypeEnum.PAY);
+        bill.setBizNo(prepay.getOrderNo());
+        bill.setPayeeAccountNo(prepay.getPayeeAccountNo());
+        bill.setAmountFen(prepay.getAmountFen());
+        bill.setChannel(PayChannelEnum.MOCK.getChannelCode());
+        bill.setTradeTime(prepay.getPayTime());
+        channelBillManager.saveBill(bill);
     }
 
     /**

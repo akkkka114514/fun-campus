@@ -18,8 +18,10 @@ import com.akkkka.module.support.pay.constant.PayLogAction;
 import com.akkkka.module.support.pay.domain.dto.PayNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.PayPrepayResult;
 import com.akkkka.module.support.pay.domain.dto.PayQueryResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutChannelResult;
 import com.akkkka.module.support.pay.domain.dto.RefundChannelResult;
 import com.akkkka.module.support.pay.domain.dto.RefundNotifyResult;
+import com.akkkka.module.support.pay.domain.entity.PayeePayoutEntity;
 import com.akkkka.module.support.pay.port.PayOrderView;
 import com.akkkka.module.support.pay.port.PayRefundView;
 import com.akkkka.module.support.pay.port.PaymentBusinessPort;
@@ -76,6 +78,8 @@ public class PaymentService {
 
     private final MessageService messageService;
 
+    private final LedgerService ledgerService;
+
     /**
      * 预下单：使用当前启用的渠道生成支付参数（mock 渠道返回模拟收银台链接）
      * <p>
@@ -109,10 +113,30 @@ public class PaymentService {
     }
 
     /**
+     * 发起渠道打款（结算出款）：走当前启用渠道（打款为平台主动出款，无「原渠道」概念）；
+     * 受理成功不代表到账，最终以渠道异步打款回调为准
+     * <p>
+     * 经熔断守卫调用：熔断打开时受理失败，调用方将打款单标记失败并释放防重键
+     *
+     * @return 渠道受理结果（accepted=false 时调用方需将打款单标记失败）
+     */
+    public PayoutChannelResult payout(PayeePayoutEntity payout) {
+        PaymentChannel channel = requireActiveChannel();
+        return channelCallGuard.call(channel.channel(), "payout", () -> channel.payout(payout));
+    }
+
+    /**
      * 获取回调参数解析渠道（POST /payment/callback/{channel} 入口使用）
      */
     public PaymentChannel getChannel(PayChannelEnum channelEnum) {
         return requireChannel(channelEnum);
+    }
+
+    /**
+     * 当前启用的支付渠道实例（对账任务按日拉取渠道账单使用）
+     */
+    public PaymentChannel currentChannel() {
+        return requireActiveChannel();
     }
 
     /**
@@ -153,6 +177,8 @@ public class PaymentService {
                 return;
             }
             handled[0] = true;
+            // 记账：与状态流转同一事务（借渠道在途/贷主体待结算）；记账失败异常回滚整单，让渠道重投
+            ledgerService.recordPaySuccess(order, notifyResult.getChannelOrderNo(), notifyResult.getPayTime());
             // 支付成功后才写报名记录（对现有签到/审核代码零侵入）
             businessPort.saveEnrollmentRecord(order.getActivityId(), order.getUserId());
         });
@@ -225,6 +251,8 @@ public class PaymentService {
                 return;
             }
             handled[0] = true;
+            // 记账：退款成功反向冲销（借主体待结算/贷渠道在途），与状态流转同一事务
+            ledgerService.recordRefundSuccess(order, refund, notifyResult.getChannelRefundNo(), notifyResult.getRefundTime());
             // 订单 退款中→已退款
             if (!orderPort.markRefundedCas(order.getId())) {
                 log.warn("退款成功回调时订单状态非退款中：orderNo:{}", order.getOrderNo());

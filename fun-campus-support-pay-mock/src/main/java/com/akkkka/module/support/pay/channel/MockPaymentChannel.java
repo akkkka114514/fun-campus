@@ -1,19 +1,31 @@
 package com.akkkka.module.support.pay.channel;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import com.akkkka.module.support.pay.constant.PayBizTypeEnum;
 import com.akkkka.module.support.pay.constant.PayChannelEnum;
+import com.akkkka.module.support.pay.domain.dto.ChannelBillDTO;
 import com.akkkka.module.support.pay.domain.dto.PayNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.PayPrepayResult;
 import com.akkkka.module.support.pay.domain.dto.PayQueryResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutChannelResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.RefundChannelResult;
 import com.akkkka.module.support.pay.domain.dto.RefundNotifyResult;
+import com.akkkka.module.support.pay.domain.entity.ChannelBillEntity;
+import com.akkkka.module.support.pay.domain.entity.PayeePayoutEntity;
+import com.akkkka.module.support.pay.manager.ChannelBillManager;
 import com.akkkka.module.support.pay.port.PayOrderView;
 import com.akkkka.module.support.pay.port.PayRefundView;
 
@@ -36,7 +48,10 @@ import lombok.extern.slf4j.Slf4j;
  * - 查单：支持主动查单（超时关单任务关单前确认使用）；
  * - 退款：受理成功后由调度线程延时 HTTP 投递退款回调（与支付回调同一投递机制：带签名、
  *   未获成功应答按配置重投，模拟渠道稍后通知），不使用 Thread.sleep；
- *   退款商户号必须与原收款商户一致（渠道簿可对照时，与真实渠道「原路退回」一致）
+ *   退款商户号必须与原收款商户一致（渠道簿可对照时，与真实渠道「原路退回」一致）；
+ * - 打款：受理成功后落渠道打款账单并延时投递打款回调（同一投递机制），
+ *   回调报文携带 payoutTime（渠道侧打款完成时间），与渠道账单 trade_time 同源，
+ *   保证平台侧记账 biz_time 与渠道账单按日对账口径一致
  *
  * @Author akkkka114514
  * @Date 2026-09-24
@@ -52,6 +67,12 @@ public class MockPaymentChannel implements PaymentChannel {
     /** 无预支付单时的渠道流水兜底前缀（strict-prepay-check=false 的直连回调场景） */
     private static final String CHANNEL_ORDER_NO_FALLBACK_PREFIX = "MOCKPAY";
 
+    /** 渠道打款单号前缀（受理时生成，回调兜底同源） */
+    private static final String CHANNEL_PAYOUT_NO_PREFIX = "MOCKPO";
+
+    /** 渠道侧交易时间报文格式（回调携带的 payTime，与对账单时间字段一致） */
+    private static final DateTimeFormatter PAY_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     private final MockChannelCallbackClient callbackClient;
 
     private final MockChannelLedger channelLedger;
@@ -59,6 +80,8 @@ public class MockPaymentChannel implements PaymentChannel {
     private final MockPaySigner paySigner;
 
     private final MockMerchantSigner merchantSigner;
+
+    private final ChannelBillManager channelBillManager;
 
     /**
      * 模拟渠道回调延时（秒）：0 表示立即投递，模拟异步通知到达的不确定性
@@ -75,11 +98,13 @@ public class MockPaymentChannel implements PaymentChannel {
     public MockPaymentChannel(MockChannelCallbackClient callbackClient,
                               MockChannelLedger channelLedger,
                               MockPaySigner paySigner,
-                              MockMerchantSigner merchantSigner) {
+                              MockMerchantSigner merchantSigner,
+                              ChannelBillManager channelBillManager) {
         this.callbackClient = callbackClient;
         this.channelLedger = channelLedger;
         this.paySigner = paySigner;
         this.merchantSigner = merchantSigner;
+        this.channelBillManager = channelBillManager;
     }
 
     @Override
@@ -163,6 +188,10 @@ public class MockPaymentChannel implements PaymentChannel {
         result.setAccepted(true);
         result.setChannelRefundNo("MOCKRF" + refund.getRefundNo());
 
+        // 渠道受理退款成功即落渠道账单（原路退回：商户号/金额取原订单快照，tradeTime 取受理时刻），
+        // 与支付账单同一账本，供对账逐笔比对
+        recordRefundBill(order, refund, result.getChannelRefundNo());
+
         // 应答回程：渠道对应答签名，模拟商户客户端验签（校验通过才采信应答）
         assertChannelResponseValid(channelSignedResponse("refund",
                 fields("refundNo", refund.getRefundNo(),
@@ -174,6 +203,55 @@ public class MockPaymentChannel implements PaymentChannel {
         callbackClient.deliverRefundNotify(refund.getRefundNo(), true, result.getChannelRefundNo(), callbackDelaySeconds);
         log.info("Mock渠道受理退款成功，refundNo:{}，channelRefundNo:{}，延时回调:{}秒",
                 refund.getRefundNo(), result.getChannelRefundNo(), callbackDelaySeconds);
+        return result;
+    }
+
+    @Override
+    public PayoutChannelResult payout(PayeePayoutEntity payout) {
+        // 商户签名：构造请求报文并以商户密钥签名（模拟平台侧行为）
+        Map<String, String> request = merchantSignedRequest("payout",
+                fields("payoutNo", payout.getPayoutNo(),
+                        "amountFen", String.valueOf(payout.getAmountFen()),
+                        "payeeAccountNo", payout.getPayeeAccountNo()));
+        return handlePayoutRequest(payout, request);
+    }
+
+    /**
+     * 渠道受理打款请求：先验商户请求签名（非法请求拒绝受理），再受理并落渠道打款账单
+     * <p>
+     * package-private 供测试注入伪造请求验证拒绝路径
+     */
+    PayoutChannelResult handlePayoutRequest(PayeePayoutEntity payout, Map<String, String> request) {
+        // 渠道验签：非法请求拒绝受理（与退款受理同一形态返回 accepted=false）
+        String requestVerifyError = merchantSigner.verify(request);
+        if (requestVerifyError != null) {
+            log.warn("渠道拒绝受理非法打款请求（商户请求验签失败）：payoutNo:{}，原因:{}",
+                    payout.getPayoutNo(), requestVerifyError);
+            PayoutChannelResult rejected = new PayoutChannelResult();
+            rejected.setAccepted(false);
+            rejected.setFailReason("渠道拒绝受理：商户请求验签失败（" + requestVerifyError + "）");
+            return rejected;
+        }
+        PayoutChannelResult result = new PayoutChannelResult();
+        result.setAccepted(true);
+        result.setChannelPayoutNo(CHANNEL_PAYOUT_NO_PREFIX + payout.getPayoutNo());
+
+        // 渠道受理打款成功即落渠道打款账单（tradeTime 取受理时刻），与支付/退款账单同一账本供对账逐笔比对
+        LocalDateTime tradeTime = LocalDateTime.now();
+        recordPayoutBill(payout, result.getChannelPayoutNo(), tradeTime);
+
+        // 应答回程：渠道对应答签名，模拟商户客户端验签（校验通过才采信应答）
+        assertChannelResponseValid(channelSignedResponse("payout",
+                fields("payoutNo", payout.getPayoutNo(),
+                        "accepted", String.valueOf(result.isAccepted()),
+                        "channelPayoutNo", result.getChannelPayoutNo())));
+
+        // 模拟渠道异步打款通知：调度线程延时 HTTP 投递（带签名 + 未获成功应答按配置重投）；
+        // 报文携带 payoutTime（渠道侧打款完成时间），与渠道账单 trade_time 同源，保证按日对账口径一致
+        callbackClient.deliverPayoutNotify(payout.getPayoutNo(), true, result.getChannelPayoutNo(),
+                tradeTime, callbackDelaySeconds);
+        log.info("Mock渠道受理打款成功，payoutNo:{}，channelPayoutNo:{}，延时回调:{}秒",
+                payout.getPayoutNo(), result.getChannelPayoutNo(), callbackDelaySeconds);
         return result;
     }
 
@@ -213,6 +291,16 @@ public class MockPaymentChannel implements PaymentChannel {
         if (!success) {
             result.setFailReason("模拟收银台返回支付失败");
             return result;
+        }
+
+        // 渠道支付时间（报文属性；格式非法时容错忽略，biz_time 由记账兜底入账时间）
+        String payTime = params.get("payTime");
+        if (payTime != null && !payTime.isBlank()) {
+            try {
+                result.setPayTime(LocalDateTime.parse(payTime.trim(), PAY_TIME_FORMATTER));
+            } catch (DateTimeParseException e) {
+                log.warn("支付回调 payTime 格式非法，忽略：orderNo:{}，payTime:{}", result.getOrderNo(), payTime);
+            }
         }
 
         // ② 渠道簿预支付单校验
@@ -335,6 +423,111 @@ public class MockPaymentChannel implements PaymentChannel {
             result.setFailReason("模拟渠道退款失败");
         }
         return result;
+    }
+
+    /**
+     * 验签并解析打款回调
+     * 参数：payoutNo、payoutStatus=SUCCESS/FAIL、channelPayoutNo、payoutTime、timestamp、sign
+     * <p>
+     * 与支付/退款回调同一套防护：HMAC 验签 + 时间戳窗口（防伪造/防重放）；
+     * 打款回调必须携带 payoutTime（渠道侧打款完成时间），平台记账 biz_time 取它，
+     * 与渠道账单 trade_time 同源，保证按日对账口径严格一致
+     */
+    @Override
+    public PayoutNotifyResult parsePayoutCallback(Map<String, String> params) {
+        PayoutNotifyResult result = new PayoutNotifyResult();
+        result.setChannel(PayChannelEnum.MOCK);
+
+        // ① 验签 + 时间戳窗口
+        String verifyError = paySigner.verify(params);
+        if (verifyError != null) {
+            result.setVerifyFailed(true);
+            result.setFailReason(verifyError);
+            return result;
+        }
+
+        // ② 报文完整性：打款回调必须携带打款单号
+        String payoutNo = params.get("payoutNo");
+        if (payoutNo == null || payoutNo.isBlank()) {
+            result.setVerifyFailed(true);
+            result.setFailReason("打款回调缺少打款单号");
+            return result;
+        }
+        result.setPayoutNo(payoutNo);
+
+        boolean success = "SUCCESS".equalsIgnoreCase(params.get("payoutStatus"));
+        result.setSuccess(success);
+        if (!success) {
+            result.setFailReason("模拟渠道打款失败");
+            return result;
+        }
+        String channelPayoutNo = params.get("channelPayoutNo");
+        result.setChannelPayoutNo(channelPayoutNo == null || channelPayoutNo.isBlank()
+                ? CHANNEL_PAYOUT_NO_PREFIX + payoutNo
+                : channelPayoutNo);
+        // 渠道侧打款完成时间（报文属性；格式非法时容错忽略，biz_time 由记账兜底入账时间）
+        String payoutTime = params.get("payoutTime");
+        if (payoutTime != null && !payoutTime.isBlank()) {
+            try {
+                result.setPayoutTime(LocalDateTime.parse(payoutTime.trim(), PAY_TIME_FORMATTER));
+            } catch (DateTimeParseException e) {
+                log.warn("打款回调 payoutTime 格式非法，忽略：payoutNo:{}，payoutTime:{}", payoutNo, payoutTime);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 下载渠道对账单：mock 渠道直接从渠道账单表读取（真实渠道为「下载对账单文件 → 解析」，行为一致）
+     * <p>
+     * 返回渠道侧账本的全部交易条目，由对账服务与平台凭证逐笔比对
+     */
+    @Override
+    public List<ChannelBillDTO> downloadBill(LocalDate billDate) {
+        List<ChannelBillEntity> bills = channelBillManager.listByTradeDate(billDate);
+        List<ChannelBillDTO> billList = new ArrayList<>(bills.size());
+        for (ChannelBillEntity bill : bills) {
+            ChannelBillDTO dto = new ChannelBillDTO();
+            dto.setChannelBillNo(bill.getBillNo());
+            dto.setBizType(bill.getBizType() == null ? null : bill.getBizType().getCode());
+            dto.setBizNo(bill.getBizNo());
+            dto.setPayeeAccountNo(bill.getPayeeAccountNo());
+            dto.setAmountFen(bill.getAmountFen());
+            dto.setChannel(bill.getChannel());
+            dto.setTradeTime(bill.getTradeTime());
+            billList.add(dto);
+        }
+        return billList;
+    }
+
+    /**
+     * 记渠道侧退款账单：billNo 取渠道退款单号，tradeTime 取受理时刻
+     */
+    private void recordRefundBill(PayOrderView order, PayRefundView refund, String channelRefundNo) {
+        ChannelBillEntity bill = new ChannelBillEntity();
+        bill.setBillNo(channelRefundNo);
+        bill.setBizType(PayBizTypeEnum.REFUND);
+        bill.setBizNo(refund.getRefundNo());
+        bill.setPayeeAccountNo(order.getPayeeAccountNo());
+        bill.setAmountFen(order.getAmountFen());
+        bill.setChannel(PayChannelEnum.MOCK.getChannelCode());
+        bill.setTradeTime(LocalDateTime.now());
+        channelBillManager.saveBill(bill);
+    }
+
+    /**
+     * 记渠道侧打款账单：billNo 取渠道打款单号，tradeTime 取受理时刻
+     */
+    private void recordPayoutBill(PayeePayoutEntity payout, String channelPayoutNo, LocalDateTime tradeTime) {
+        ChannelBillEntity bill = new ChannelBillEntity();
+        bill.setBillNo(channelPayoutNo);
+        bill.setBizType(PayBizTypeEnum.PAYOUT);
+        bill.setBizNo(payout.getPayoutNo());
+        bill.setPayeeAccountNo(payout.getPayeeAccountNo());
+        bill.setAmountFen(payout.getAmountFen());
+        bill.setChannel(PayChannelEnum.MOCK.getChannelCode());
+        bill.setTradeTime(tradeTime);
+        channelBillManager.saveBill(bill);
     }
 
     // ---------------------------------- 出站签名协议（商户签名 ↔ 渠道验签 / 渠道签名 ↔ 商户验签） ----------------------------------

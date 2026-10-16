@@ -111,7 +111,7 @@ public class MockCashierController {
             return simplePage("渠道已受理", "该预支付单已完成支付，请勿重复操作，可返回订单详情页查看结果");
         }
         callbackClient.deliverPayNotify(order.getOrderNo(), order.getAmountFen(), true,
-                prepay.getChannelOrderNo(), prepay.getPayeeAccountNo(), callbackDelaySeconds);
+                prepay.getChannelOrderNo(), prepay.getPayeeAccountNo(), prepay.getPayTime(), callbackDelaySeconds);
         return simplePage("支付成功（模拟）",
                 "模拟渠道已受理支付成功<br>"
                         + "异步通知将在 " + callbackDelaySeconds + " 秒后投递给平台（未获成功应答会自动重投）<br>"
@@ -123,7 +123,7 @@ public class MockCashierController {
      */
     private String acceptPayFail(MockChannelLedger.MockPrepayOrder prepay, PayOrderView order) {
         callbackClient.deliverPayNotify(order.getOrderNo(), order.getAmountFen(), false,
-                null, prepay.getPayeeAccountNo(), callbackDelaySeconds);
+                null, prepay.getPayeeAccountNo(), null, callbackDelaySeconds);
         return simplePage("支付失败（模拟）",
                 "模拟渠道已通知平台支付失败<br>订单保持待支付，您可以在订单超时前重新支付");
     }

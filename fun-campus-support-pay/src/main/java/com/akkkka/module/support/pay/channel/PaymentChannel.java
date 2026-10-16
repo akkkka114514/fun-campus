@@ -1,13 +1,19 @@
 package com.akkkka.module.support.pay.channel;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import com.akkkka.module.support.pay.constant.PayChannelEnum;
+import com.akkkka.module.support.pay.domain.dto.ChannelBillDTO;
 import com.akkkka.module.support.pay.domain.dto.PayNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.PayPrepayResult;
 import com.akkkka.module.support.pay.domain.dto.PayQueryResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutChannelResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.RefundChannelResult;
 import com.akkkka.module.support.pay.domain.dto.RefundNotifyResult;
+import com.akkkka.module.support.pay.domain.entity.PayeePayoutEntity;
 import com.akkkka.module.support.pay.port.PayOrderView;
 import com.akkkka.module.support.pay.port.PayRefundView;
 
@@ -42,6 +48,12 @@ public interface PaymentChannel {
     RefundChannelResult refund(PayOrderView order, PayRefundView refund);
 
     /**
+     * 发起打款（结算出款）：渠道受理把主体待结算资金打到主体结算账户，
+     * 受理成功不代表到账，最终结果以渠道异步打款回调为准
+     */
+    PayoutChannelResult payout(PayeePayoutEntity payout);
+
+    /**
      * 主动查单：向渠道查询订单真实支付结果
      * <p>
      * 超时关单任务在关单前调用（回调可能丢失）：
@@ -61,4 +73,20 @@ public interface PaymentChannel {
      * 由回调入口直接拒绝，不进入业务处理
      */
     RefundNotifyResult parseRefundCallback(Map<String, String> params);
+
+    /**
+     * 验签并解析打款回调参数；验签失败（或报文缺关键字段）时置 verifyFailed=true，
+     * 由回调入口直接拒绝，不进入业务处理
+     */
+    PayoutNotifyResult parsePayoutCallback(Map<String, String> params);
+
+    /**
+     * 下载渠道对账单（对账任务按渠道账单日拉取渠道侧账本）
+     * <p>
+     * 账单条目覆盖支付/退款/打款全部流水（bizType 区分），mock 渠道从 channel_bill 表读取；
+     * 真实渠道对接时替换为「下载对账单文件 → 解析」。
+     * 账单不可用时必须抛异常：对账任务将本次对账记为失败并保留重试机会，
+     * 绝不把「渠道无账单」当成「渠道无交易」而生成全量单边假差异
+     */
+    List<ChannelBillDTO> downloadBill(LocalDate billDate);
 }

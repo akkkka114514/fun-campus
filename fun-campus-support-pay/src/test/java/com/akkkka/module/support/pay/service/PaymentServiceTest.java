@@ -19,6 +19,8 @@ import com.akkkka.module.support.pay.constant.PayChannelEnum;
 import com.akkkka.module.support.pay.constant.PayLogAction;
 import com.akkkka.module.support.pay.domain.dto.PayNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.RefundNotifyResult;
+import com.akkkka.module.support.pay.port.PayOrderView;
+import com.akkkka.module.support.pay.port.PayRefundView;
 import com.akkkka.module.support.pay.port.PaymentBusinessPort;
 import com.akkkka.module.support.pay.port.PaymentOrderPort;
 import com.akkkka.module.support.pay.port.PaymentRefundPort;
@@ -63,6 +65,9 @@ public class PaymentServiceTest {
     private PaymentBusinessPort businessPort;
     @Mock
     private MessageService messageService;
+
+    @Mock
+    private LedgerService ledgerService;
 
     @Mock
     private ChannelCallGuard channelCallGuard;
@@ -207,11 +212,18 @@ public class PaymentServiceTest {
         when(orderPort.markPaidCas(eq(9L), eq("MOCKPAYAO202609260001"), eq(PayChannelEnum.MOCK), any()))
                 .thenReturn(true);
         when(businessPort.getActivityTitle(7L)).thenReturn("羽毛球比赛");
+        LocalDateTime channelPayTime = LocalDateTime.of(2026, 9, 26, 10, 30, 0);
+        PayNotifyResult notify = successPayNotify(150);
+        notify.setPayTime(channelPayTime);
 
-        service.handlePayNotify(successPayNotify(150));
+        service.handlePayNotify(notify);
 
         // CAS 成功 → 写报名记录（支付成功后才写，对签到/审核零侵入）
         verify(businessPort).saveEnrollmentRecord(7L, 20L);
+        // 记账：同一事务内入账（借渠道在途/贷主体待结算），biz_time 取回调携带的渠道支付时间
+        ArgumentCaptor<PayOrderView> orderCaptor = ArgumentCaptor.forClass(PayOrderView.class);
+        verify(ledgerService).recordPaySuccess(orderCaptor.capture(), eq("MOCKPAYAO202609260001"), eq(channelPayTime));
+        assertEquals(9L, orderCaptor.getValue().getId());
         ArgumentCaptor<MessageTemplateSendForm> formCaptor = ArgumentCaptor.forClass(MessageTemplateSendForm.class);
         verify(messageService).sendTemplateMessage(formCaptor.capture());
         MessageTemplateSendForm form = formCaptor.getValue();
@@ -330,6 +342,9 @@ public class PaymentServiceTest {
 
         verify(refundPort).markRefundSuccessCas(eq(1L), eq("MOCKRFAR202609260001"), any());
         verify(orderPort).markRefundedCas(9L);
+        // 记账：退款成功反向冲销（借主体待结算/贷渠道在途），biz_time 取渠道退款时间
+        verify(ledgerService).recordRefundSuccess(any(PayOrderView.class), any(PayRefundView.class),
+                eq("MOCKRFAR202609260001"), eq(refundTime));
         // 逻辑删除报名记录 + 释放名额（已下沉到业务侧实现，支付模块只发端口调用）
         verify(businessPort).releaseEnrollment(7L, 20L);
         ArgumentCaptor<MessageTemplateSendForm> formCaptor = ArgumentCaptor.forClass(MessageTemplateSendForm.class);
@@ -360,7 +375,7 @@ public class PaymentServiceTest {
         when(refundPort.getByRefundNo("AR202609260001")).thenReturn(refundingRefund());
         when(orderPort.getById(9L)).thenReturn(order(9L, 20L, 150));
         runTransactionNow();
-        // 退款单已终态：重复回调不再释放名额、不重复通知
+        // 退款单已终态：重复回调不再释放名额、不重复通知、不重复记账
         when(refundPort.markRefundSuccessCas(eq(1L), any(), any())).thenReturn(false);
 
         service.handleRefundNotify(refundNotify(true, LocalDateTime.now()));
@@ -368,6 +383,7 @@ public class PaymentServiceTest {
         verify(orderPort, never()).markRefundedCas(any());
         verify(businessPort, never()).releaseEnrollment(any(), any());
         verify(messageService, never()).sendTemplateMessage(any());
+        verify(ledgerService, never()).recordRefundSuccess(any(), any(), any(), any());
     }
 
     @Test

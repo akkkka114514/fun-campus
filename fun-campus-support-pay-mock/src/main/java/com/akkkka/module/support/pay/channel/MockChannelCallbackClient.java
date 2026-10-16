@@ -8,6 +8,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -25,8 +27,8 @@ import lombok.extern.slf4j.Slf4j;
  * 真实渠道的回调由渠道服务器发起（而非用户浏览器直接提交），未收到平台成功应答会按策略重投；
  * 本类用调度线程 + HTTP 自调模拟该行为，让链路与真实渠道完全对齐：
  * - 投递目标：平台回调统一入口（支付 POST /portal/payment/callback/mock，
- *   退款 POST /portal/payment/callback/mock/refund）；报文统一带 HMAC 签名与时间戳，
- *   支付回调并携带渠道簿记录的收款商户号（平台侧校验防串户）；
+ *   退款 POST /portal/payment/callback/mock/refund，打款 POST /portal/payment/callback/mock/payout）；
+ *   报文统一带 HMAC 签名与时间戳，支付回调并携带渠道簿记录的收款商户号（平台侧校验防串户）；
  * - 首次投递延时 pay.mock.callback-delay-seconds；应答非 SUCCESS 时按 pay.mock.retry-delay-seconds
  *   间隔重投，总投递次数 pay.mock.deliver-times，多次失败后转人工对账（日志告警）；
  * - 每次投递重新生成时间戳与签名（与真实渠道「重试即重新签名」一致）
@@ -45,6 +47,13 @@ public class MockChannelCallbackClient {
     private static final String PAY_CALLBACK_PATH = "/portal/payment/callback/mock";
 
     private static final String REFUND_CALLBACK_PATH = "/portal/payment/callback/mock/refund";
+
+    private static final String PAYOUT_CALLBACK_PATH = "/portal/payment/callback/mock/payout";
+
+    /**
+     * 渠道侧交易时间报文格式（与真实渠道对账单时间字段一致的秒级格式）
+     */
+    private static final DateTimeFormatter TRADE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 平台回调入口基地址（默认本机服务端口，模拟渠道服务器访问平台）
@@ -86,10 +95,12 @@ public class MockChannelCallbackClient {
      * @param success         支付是否成功（构造 payStatus=SUCCESS/FAIL 通知）
      * @param channelOrderNo  渠道流水号（支付成功时有值）
      * @param payeeAccountNo  收款商户号（预支付单记录，与真实渠道回调必带 mch_id 一致）
+     * @param tradeTime       渠道侧支付完成时间（平台记账 biz_time 与对账归账口径；失败/未知时可为 null）
      * @param firstDelaySeconds 首次投递延时（秒）
      */
     public void deliverPayNotify(String orderNo, Integer amountFen, boolean success,
-                                 String channelOrderNo, String payeeAccountNo, long firstDelaySeconds) {
+                                 String channelOrderNo, String payeeAccountNo, LocalDateTime tradeTime,
+                                 long firstDelaySeconds) {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("orderNo", orderNo);
         params.put("amountFen", String.valueOf(amountFen));
@@ -99,6 +110,9 @@ public class MockChannelCallbackClient {
         }
         if (payeeAccountNo != null) {
             params.put("payeeAccountNo", payeeAccountNo);
+        }
+        if (tradeTime != null) {
+            params.put("payTime", TRADE_TIME_FORMATTER.format(tradeTime));
         }
         long delay = Math.max(firstDelaySeconds, 0);
         mockPayCallbackScheduler.schedule(() -> attemptDeliver(1, PAY_CALLBACK_PATH, orderNo, params),
@@ -127,6 +141,33 @@ public class MockChannelCallbackClient {
                 Instant.now().plusSeconds(delay));
         log.info("Mock渠道退款回调已排队投递：refundNo:{}，refundStatus:{}，首次延时:{}秒，最大投递:{}次",
                 refundNo, params.get("refundStatus"), delay, deliverTimes);
+    }
+
+    /**
+     * 投递打款回调（与支付/退款回调同一投递机制：带签名与时间戳、未获成功应答按配置重投）
+     *
+     * @param payoutNo          商户打款单号
+     * @param success           打款是否成功（构造 payoutStatus=SUCCESS/FAIL 通知）
+     * @param channelPayoutNo   渠道打款单号（打款成功时有值）
+     * @param tradeTime         渠道侧打款完成时间（与渠道账单 trade_time 同源，平台记账 biz_time 与对账归账口径取它）
+     * @param firstDelaySeconds 首次投递延时（秒）
+     */
+    public void deliverPayoutNotify(String payoutNo, boolean success, String channelPayoutNo,
+                                    LocalDateTime tradeTime, long firstDelaySeconds) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("payoutNo", payoutNo);
+        params.put("payoutStatus", success ? "SUCCESS" : "FAIL");
+        if (channelPayoutNo != null) {
+            params.put("channelPayoutNo", channelPayoutNo);
+        }
+        if (tradeTime != null) {
+            params.put("payoutTime", TRADE_TIME_FORMATTER.format(tradeTime));
+        }
+        long delay = Math.max(firstDelaySeconds, 0);
+        mockPayCallbackScheduler.schedule(() -> attemptDeliver(1, PAYOUT_CALLBACK_PATH, payoutNo, params),
+                Instant.now().plusSeconds(delay));
+        log.info("Mock渠道打款回调已排队投递：payoutNo:{}，payoutStatus:{}，首次延时:{}秒，最大投递:{}次",
+                payoutNo, params.get("payoutStatus"), delay, deliverTimes);
     }
 
     /**

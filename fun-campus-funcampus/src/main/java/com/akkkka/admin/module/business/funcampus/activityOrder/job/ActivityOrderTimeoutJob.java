@@ -136,6 +136,8 @@ public class ActivityOrderTimeoutJob implements SmartJob {
         notifyResult.setOrderNo(order.getOrderNo());
         notifyResult.setChannelOrderNo(queryResult.getChannelOrderNo());
         notifyResult.setAmountFen(queryResult.getAmountFen());
+        // 渠道侧支付时间随查单结果带回，记账/对账归账口径与回调路径一致
+        notifyResult.setPayTime(queryResult.getPayTime());
         notifyResult.setSuccess(true);
         orderLogService.recordSystem(order, OrderLogAction.QUERY_COMPENSATE,
                 "超时查单发现渠道已支付（回调可能丢失），提交补入账");

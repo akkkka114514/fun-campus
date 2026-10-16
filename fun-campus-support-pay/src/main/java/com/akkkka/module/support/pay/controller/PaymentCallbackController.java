@@ -5,8 +5,10 @@ import java.util.Map;
 import com.akkkka.module.support.pay.channel.PaymentChannel;
 import com.akkkka.module.support.pay.constant.PayChannelEnum;
 import com.akkkka.module.support.pay.domain.dto.PayNotifyResult;
+import com.akkkka.module.support.pay.domain.dto.PayoutNotifyResult;
 import com.akkkka.module.support.pay.domain.dto.RefundNotifyResult;
 import com.akkkka.module.support.pay.service.PaymentService;
+import com.akkkka.module.support.pay.service.PayoutService;
 import com.akkkka.common.annoation.NoNeedLogin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +42,9 @@ public class PaymentCallbackController {
 
     @Resource
     private PaymentService paymentService;
+
+    @Resource
+    private PayoutService payoutService;
 
     @Operation(summary = "支付回调统一入口 @author akkkka114514")
     @PostMapping("/callback/{channel}")
@@ -77,6 +82,25 @@ public class PaymentCallbackController {
             return "FAIL";
         }
         paymentService.handleRefundNotify(notifyResult);
+        return "SUCCESS";
+    }
+
+    @Operation(summary = "打款回调统一入口 @author akkkka114514")
+    @PostMapping("/callback/{channel}/payout")
+    @NoNeedLogin
+    public String payoutCallback(@PathVariable String channel, @RequestParam Map<String, String> params) {
+        PayChannelEnum channelEnum = PayChannelEnum.fromChannelCode(channel);
+        if (channelEnum == null) {
+            return "FAIL: unknown channel";
+        }
+        PaymentChannel paymentChannel = paymentService.getChannel(channelEnum);
+        PayoutNotifyResult notifyResult = paymentChannel.parsePayoutCallback(params);
+        if (notifyResult.isVerifyFailed()) {
+            // 验签失败/时间戳超窗/报文缺单号：拒绝处理，应答非 SUCCESS（渠道会按策略重投/转对账）
+            log.warn("打款回调被拒绝：channel:{}，原因:{}，params:{}", channel, notifyResult.getFailReason(), params);
+            return "FAIL";
+        }
+        payoutService.handlePayoutNotify(notifyResult);
         return "SUCCESS";
     }
 }

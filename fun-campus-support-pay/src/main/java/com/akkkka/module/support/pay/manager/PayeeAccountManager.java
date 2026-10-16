@@ -29,4 +29,15 @@ public class PayeeAccountManager extends ServiceImpl<PayeeAccountDao, PayeeAccou
                         .eq(PayeeAccountEntity::getDeletedFlag, false)
         );
     }
+
+    /**
+     * 按收款商户号查询（打款发起校验/主体名称快照取用）
+     */
+    public PayeeAccountEntity getByPayeeNo(String payeeNo) {
+        return this.getOne(
+                new LambdaQueryWrapper<PayeeAccountEntity>()
+                        .eq(PayeeAccountEntity::getPayeeNo, payeeNo)
+                        .eq(PayeeAccountEntity::getDeletedFlag, false)
+        );
+    }
 }

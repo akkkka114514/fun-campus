@@ -1,5 +1,7 @@
 package com.akkkka.module.support.pay.domain.dto;
 
+import java.time.LocalDateTime;
+
 import com.akkkka.module.support.pay.constant.PayChannelEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -44,4 +46,10 @@ public class PayNotifyResult {
     /** 回调验签是否失败（true 时回调入口直接应答 FAIL 拒绝，不进入业务处理：防伪造/防重放/渠道无预支付单） */
     @Schema(description = "回调验签是否失败（true 时不进入业务处理，回调入口直接拒绝）")
     private boolean verifyFailed;
+
+    /**
+     * 渠道侧支付完成时间（记账 biz_time 与对账归账口径；渠道未携带/格式非法时为 null，由记账兜底入账时间）
+     */
+    @Schema(description = "渠道侧支付完成时间（对账归账口径）")
+    private LocalDateTime payTime;
 }

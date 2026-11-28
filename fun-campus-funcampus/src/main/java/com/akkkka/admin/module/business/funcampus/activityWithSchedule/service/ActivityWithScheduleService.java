@@ -409,31 +409,41 @@ public class ActivityWithScheduleService {
         portalUserValidator.validatePortalUserCanPublishActivity();
         PortalUserEntity portalUser = portalUserValidator.validatePortalUserId(userId);
         validateParticipateTypeNotEmpty(addForm);
-        //todo 根据这个方法的写法优化其他方法
         //todo 重写定时任务
         ActivityEntity activityEntity= ActivityAddFormConverter.convert(addForm.getActivityAddForm());
         ActivityScheduleEntity scheduleEntity= ActivityScheduleAddFormConverter.convert(addForm.getActivityScheduleAddForm());
         // 数据库 status 为 NOT NULL：按时间表初始化状态，避免插入失败
         activityEntity.setStatus(calcInitStatus(scheduleEntity));
 
+        // 业务校验全部前置到事务外：失败直接抛给调用方，也不占用事务
+        activityValidator.validateAdd(activityEntity, portalUser);
+        activityScheduleValidator.validateActivityScheduleOrder(scheduleEntity,
+                Boolean.TRUE.equals(addForm.getActivityAddForm().getNeedSignOut()));
+        validateReplaceIds(addForm.getCanEnrollCollegeIdList(), addForm.getCanEnrollGradeIdList(),
+                addForm.getCanEnrollTribeIdList(), addForm.getActivitySigninManagerIdList(),
+                addForm.getActivityAddForm().getActivityBelongToSchoolId());
+
         transactionTemplate.executeWithoutResult(status -> {
             try {
-                Long activityId = doSaveActivityTransaction(activityEntity,portalUser);
+                Long activityId = doSaveActivityEntityTransaction(activityEntity);
                 scheduleEntity.setActivityId(activityId);
-                doSaveActivityScheduleTransaction(scheduleEntity
-                        ,Boolean.TRUE.equals(addForm.getActivityAddForm().getNeedSignOut()));
+                doSaveActivityScheduleTransaction(scheduleEntity);
                 canEnrollGradeService.doSaveBatchTransaction(addForm.getCanEnrollGradeIdList(),activityId);
                 canEnrollCollegeService.doSaveBatchTransaction(addForm.getCanEnrollCollegeIdList(),activityId);
                 canEnrollTribeService.doSaveBatchTransaction(addForm.getCanEnrollTribeIdList(),activityId);
                 signinManagerService.doSaveBatchTransaction(
                         addForm.getActivitySigninManagerIdList(),
-                        addForm.getActivityAddForm().getActivityBelongToSchoolId(),
                         activityId);
 
                 log.info("活动草稿提交成功, activityId={}", activityId);
-            } catch (Exception e) {
-                log.error("活动草稿提交失败 exception occurred, title={}", activityEntity.getTitle(), e);
+            } catch (BusinessException e) {
+                log.error("活动草稿提交失败, title={}", activityEntity.getTitle(), e);
                 status.setRollbackOnly();
+                throw e;
+            } catch (Exception e) {
+                log.error("活动草稿提交失败, title={}", activityEntity.getTitle(), e);
+                status.setRollbackOnly();
+                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR, "提交活动失败，请重试");
             }
         });
         // 新活动提交后可能立即进入首页可见状态（未开始/报名中），整体失效首页缓存
@@ -459,17 +469,22 @@ public class ActivityWithScheduleService {
         // 数据库 status 为 NOT NULL：按时间表初始化状态
         activityEntity.setStatus(calcInitStatus(scheduleEntity));
         activityValidator.validateAddByAdmin(activityEntity);
+        boolean needSignOut = Boolean.TRUE.equals(activityEntity.getNeedSignOut());
+        // 时间表与报名范围校验同样前置到事务外
+        activityScheduleValidator.validateActivityScheduleOrder(scheduleEntity, needSignOut);
+        validateReplaceIds(addForm.getCanEnrollCollegeIdList(), addForm.getCanEnrollGradeIdList(),
+                addForm.getCanEnrollTribeIdList(), addForm.getActivitySigninManagerIdList(),
+                activityEntity.getActivityBelongToSchoolId());
 
         transactionTemplate.executeWithoutResult(status -> {
             try {
                 Long activityId = doSaveActivityEntityTransaction(activityEntity);
                 scheduleEntity.setActivityId(activityId);
-                doSaveActivityScheduleTransaction(scheduleEntity, Boolean.TRUE.equals(activityEntity.getNeedSignOut()));
+                doSaveActivityScheduleTransaction(scheduleEntity);
                 replaceCanEnrollColleges(addForm.getCanEnrollCollegeIdList(), activityId);
                 replaceCanEnrollGrades(addForm.getCanEnrollGradeIdList(), activityId);
                 replaceCanEnrollTribes(addForm.getCanEnrollTribeIdList(), activityId);
-                replaceSigninManagers(addForm.getActivitySigninManagerIdList(),
-                        activityEntity.getActivityBelongToSchoolId(), activityId);
+                replaceSigninManagers(addForm.getActivitySigninManagerIdList(), activityId);
                 log.info("管理端创建活动成功, activityId={}", activityId);
             } catch (BusinessException e) {
                 status.setRollbackOnly();
@@ -494,37 +509,24 @@ public class ActivityWithScheduleService {
         indexActivityCacheManager.evictAll();
     }
 
-    public Long doSaveActivityTransaction(ActivityEntity entity,PortalUserEntity portalUser){
-        activityValidator.validateAdd(entity,portalUser);
-        return doSaveActivityEntityTransaction(entity);
-    }
-
     /**
-     * 仅落库活动实体（校验由调用方前置完成），返回自增主键
+     * 仅落库活动实体（事务内），校验由调用方前置完成，返回自增主键
      */
     private Long doSaveActivityEntityTransaction(ActivityEntity entity){
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if(!activityManager.save(entity)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }//todo根据这个重写事务回滚和事务抛异常
-            }catch (Exception e){
-                log.error("插入activity失败，事务回滚，entity:{}",entity,e);
+            if(!activityManager.save(entity)){
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
         });
         return entity.getId();
     }
 
-    public void doSaveActivityScheduleTransaction(ActivityScheduleEntity schedule,boolean needSignOut){
-        activityScheduleValidator.validateActivityScheduleOrder(schedule,needSignOut);
+    /**
+     * 仅落库时间表（事务内），校验由调用方前置完成
+     */
+    public void doSaveActivityScheduleTransaction(ActivityScheduleEntity schedule){
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if (!activityScheduleManager.save(schedule)) {
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doSaveActivityScheduleTransaction事务失败回滚：schedule={}",schedule,e);
+            if (!activityScheduleManager.save(schedule)) {
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
         });
@@ -539,12 +541,7 @@ public class ActivityWithScheduleService {
         deletedActivity.setId(activityId);
 
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if (!activityManager.updateById(deletedActivity)) {
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.info("doDeleteActivityTransaction success: activity deleted, activityId={}", activityId,e);
+            if (!activityManager.updateById(deletedActivity)) {
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
         });
@@ -556,53 +553,40 @@ public class ActivityWithScheduleService {
         deletedSchedule.setActivityId(activityId);
 
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if (!activityScheduleManager.updateById(deletedSchedule)) {
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.info("doDeleteActivityTransaction success: activity deleted, activityId={}", activityId,e);
+            if (!activityScheduleManager.updateById(deletedSchedule)) {
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
         });
     }
 
+    /**
+     * 仅落库活动（事务内），校验由调用方前置完成
+     */
     public void doUpdateActivityTransaction(ActivityUpdateForm updateForm){
         if (Objects.isNull(updateForm)){
             return;
         }
         ActivityEntity activity = ActivityUpdateForm.convert(updateForm);
-        activityValidator.validateUpdate(activity);
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if (!activityManager.updateById(activity)) {
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doUpdateActivityTransaction 事务失败回滚：activity={}", activity,e);
+            if (!activityManager.updateById(activity)) {
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
         });
-
     }
 
+    /**
+     * 仅落库时间表（事务内），校验由调用方前置完成
+     */
     public void doUpdateActivityScheduleTransaction(ActivityEntity activity,ActivityScheduleUpdateForm updateForm){
         if(Objects.isNull(updateForm)){
             return;
         }
         ActivityScheduleEntity schedule = ActivityScheduleUpdateForm.convert(updateForm);
         schedule.setActivityId(activity.getId());
-        activityScheduleValidator.validateUpdate(activity,schedule);
         transactionTemplate.executeWithoutResult(status -> {
-            try{
-                if(!activityScheduleManager.updateById(schedule)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doUpdateActivityScheduleTransaction事务失败回滚：activity schedule={}",schedule,e);
+            if(!activityScheduleManager.updateById(schedule)){
                 throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
             }
-
         });
         // 尽力投递：时间表更新后当天有关键时间点时立即加入缓存名单
         activityStatusCacheManager.tryAddToTodayCache(schedule);
@@ -616,6 +600,13 @@ public class ActivityWithScheduleService {
     public void editActivityDraft(Long activityId,ActivityWithScheduleUpdateForm updateForm) {
         ActivityEntity activity = activityValidator.validateActivityId(activityId);
         validateEditDraftPermission(activity);
+        // 活动/时间表/报名范围校验全部前置到事务外
+        validateActivityUpdateForm(updateForm.getActivityUpdateForm());
+        validateActivityScheduleUpdate(activity, updateForm.getActivityScheduleUpdateForm());
+        validateReplaceIds(updateForm.getCanEnrollCollegeIdList(), updateForm.getCanEnrollGradeIdList(),
+                updateForm.getCanEnrollTribeIdList(), updateForm.getActivitySigninManagerIdList(),
+                activity.getActivityBelongToSchoolId());
+
         transactionTemplate.executeWithoutResult(status -> {
             try {
                 doUpdateActivityTransaction(updateForm.getActivityUpdateForm());
@@ -623,7 +614,11 @@ public class ActivityWithScheduleService {
                 canEnrollCollegeService.doUpdateBatchTransaction(updateForm.getCanEnrollCollegeIdList(),activityId);
                 canEnrollGradeService.doUpdateBatchTransaction(updateForm.getCanEnrollGradeIdList(),activityId);
                 canEnrollTribeService.doUpdateBatchTransaction(updateForm.getCanEnrollTribeIdList(), activityId);
-                signinManagerService.doUpdateBatchTransaction(updateForm.getActivitySigninManagerIdList(),activity.getActivityBelongToSchoolId(),activityId);
+                signinManagerService.doUpdateBatchTransaction(updateForm.getActivitySigninManagerIdList(),activityId);
+            } catch (BusinessException e) {
+                log.warn("更新活动内容失败,activityId:{}", activityId, e);
+                status.setRollbackOnly();
+                throw e;
             } catch (Exception e) {
                 log.warn("更新活动内容事务失败,activityId:{}",activityId, e);
                 status.setRollbackOnly();
@@ -652,15 +647,24 @@ public class ActivityWithScheduleService {
                 ? activityUpdateForm.getNeedSignOut()
                 : Boolean.TRUE.equals(dbActivity.getNeedSignOut());
 
+        // 回填/校验全部前置到事务外：时间表回填需读库，不应占用事务
+        validateActivityUpdateForm(activityUpdateForm);
+        ActivityScheduleEntity schedule = prepareScheduleForAdmin(activityId,
+                updateForm.getActivityScheduleUpdateForm(), needSignOut);
+        validateReplaceIds(updateForm.getCanEnrollCollegeIdList(), updateForm.getCanEnrollGradeIdList(),
+                updateForm.getCanEnrollTribeIdList(), updateForm.getActivitySigninManagerIdList(),
+                dbActivity.getActivityBelongToSchoolId());
+
         transactionTemplate.executeWithoutResult(status -> {
             try {
                 doUpdateActivityTransaction(activityUpdateForm);
-                doUpdateActivityScheduleByAdmin(activityId, updateForm.getActivityScheduleUpdateForm(), needSignOut);
+                if (schedule != null) {
+                    doUpdateScheduleByAdmin(schedule);
+                }
                 replaceCanEnrollColleges(updateForm.getCanEnrollCollegeIdList(), activityId);
                 replaceCanEnrollGrades(updateForm.getCanEnrollGradeIdList(), activityId);
                 replaceCanEnrollTribes(updateForm.getCanEnrollTribeIdList(), activityId);
-                replaceSigninManagers(updateForm.getActivitySigninManagerIdList(),
-                        dbActivity.getActivityBelongToSchoolId(), activityId);
+                replaceSigninManagers(updateForm.getActivitySigninManagerIdList(), activityId);
             } catch (BusinessException e) {
                 status.setRollbackOnly();
                 throw e;
@@ -896,14 +900,14 @@ public class ActivityWithScheduleService {
     }
 
     /**
-     * 管理端时间表更新：未提交的时间字段回填数据库现值后整体校验；
-     * 需要签退时签退时间必填（未提交则沿用数据库现值）；更新后尽力投递当天关键时间缓存
+     * 管理端时间表回填与校验（事务外）：未提交的时间字段回填数据库现值后整体校验；
+     * 需要签退时签退时间必填。返回 null 表示本次不修改时间表
      */
-    private void doUpdateActivityScheduleByAdmin(Long activityId,
-                                                 ActivityScheduleUpdateForm updateForm,
-                                                 boolean needSignOut) {
+    private ActivityScheduleEntity prepareScheduleForAdmin(Long activityId,
+                                                           ActivityScheduleUpdateForm updateForm,
+                                                           boolean needSignOut) {
         if (Objects.isNull(updateForm)) {
-            return;
+            return null;
         }
         // activity_schedule 主键即 activity_id（与活动ID相同）
         ActivityScheduleEntity dbSchedule = activityScheduleManager.getById(activityId);
@@ -941,6 +945,13 @@ public class ActivityWithScheduleService {
             }
         }
         validateScheduleOrderForAdmin(schedule, needSignOut);
+        return schedule;
+    }
+
+    /**
+     * 仅落库时间表（事务内），回填与校验由调用方前置完成
+     */
+    private void doUpdateScheduleByAdmin(ActivityScheduleEntity schedule) {
         if (!activityScheduleManager.updateById(schedule)) {
             throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
         }
@@ -978,6 +989,39 @@ public class ActivityWithScheduleService {
                 && schedule.getSignoutStartTime().isAfter(schedule.getSigninEndTime()))) {
             throw new BusinessException(UserErrorCode.PARAM_ERROR, "活动时间不按顺序");
         }
+    }
+
+    /**
+     * 活动更新表单校验（事务外）：null 表示本次不修改
+     */
+    private void validateActivityUpdateForm(ActivityUpdateForm updateForm) {
+        if (updateForm == null) {
+            return;
+        }
+        activityValidator.validateUpdate(ActivityUpdateForm.convert(updateForm));
+    }
+
+    /**
+     * 时间表更新校验（事务外）：null 表示本次不修改
+     */
+    private void validateActivityScheduleUpdate(ActivityEntity activity, ActivityScheduleUpdateForm updateForm) {
+        if (updateForm == null) {
+            return;
+        }
+        ActivityScheduleEntity schedule = ActivityScheduleUpdateForm.convert(updateForm);
+        schedule.setActivityId(activity.getId());
+        activityScheduleValidator.validateUpdate(activity, schedule);
+    }
+
+    /**
+     * 报名范围校验（事务外）：null 表示不修改、空列表表示清空，均无需校验
+     */
+    private void validateReplaceIds(List<Long> collegeIds, List<Long> gradeIds, List<Long> tribeIds,
+                                    List<Long> signinManagerIds, Long schoolId) {
+        canEnrollCollegeService.validateReplaceIds(collegeIds);
+        canEnrollGradeService.validateReplaceIds(gradeIds);
+        canEnrollTribeService.validateReplaceIds(tribeIds);
+        signinManagerService.validateReplaceIds(signinManagerIds, schoolId);
     }
 
     /**
@@ -1025,7 +1069,7 @@ public class ActivityWithScheduleService {
     /**
      * 签到员：null 表示不修改；空列表清空；非空替换
      */
-    private void replaceSigninManagers(List<Long> signinManagerIdList, Long schoolId, Long activityId) {
+    private void replaceSigninManagers(List<Long> signinManagerIdList, Long activityId) {
         if (signinManagerIdList == null) {
             return;
         }
@@ -1033,7 +1077,7 @@ public class ActivityWithScheduleService {
             signinManagerService.doDeleteBatchTransaction(activityId);
             return;
         }
-        signinManagerService.doUpdateBatchTransaction(signinManagerIdList, schoolId, activityId);
+        signinManagerService.doUpdateBatchTransaction(signinManagerIdList, activityId);
     }
 
 }

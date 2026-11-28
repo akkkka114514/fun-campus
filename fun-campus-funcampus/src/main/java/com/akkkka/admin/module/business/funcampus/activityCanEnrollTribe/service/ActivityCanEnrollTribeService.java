@@ -89,18 +89,31 @@ public class ActivityCanEnrollTribeService {
                 .map(ActivityCanEnrollTribeEntity::getCanEnrollTribe)
                 .toList();
     }
-    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
-        if(ids.isEmpty()){
+    /**
+     * 报名部落参数校验（事务外调用）：null 表示不修改、空列表表示清空，均无需校验
+     */
+    public void validateReplaceIds(List<Long> ids){
+        if(ids==null||ids.isEmpty()){
             return;
         }
         tribeValidator.validateTribeIds(ids);
+    }
+
+    /**
+     * 仅插入报名部落（事务内），校验由调用方前置完成
+     */
+    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
+        if(ids==null||ids.isEmpty()){
+            return;
+        }
         List<ActivityCanEnrollTribeEntity> list= buildCanEnrollTribe(ids,activityId);
-        transactionTemplate.executeWithoutResult(status -> {
-            if(!canEnrollTribeManager.saveBatch(list)){
-                log.warn("事务失败：插入能报名的部落失败：List<ActivityCanEnrollTribeEntity>={}",list);
-                status.setRollbackOnly();
-            }
-        });
+        transactionTemplate.executeWithoutResult(status -> saveBatch(list));
+    }
+
+    private void saveBatch(List<ActivityCanEnrollTribeEntity> list){
+        if(!canEnrollTribeManager.saveBatch(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
     public List<ActivityCanEnrollTribeEntity> buildCanEnrollTribe(List<Long> ids,Long activityId){
         List<ActivityCanEnrollTribeEntity> tribeList=new ArrayList<>();
@@ -118,40 +131,42 @@ public class ActivityCanEnrollTribeService {
         return tribeList;
     }
 
-    //量不大，直接删掉原来的再添加现在的
+    //量不大，直接删掉原来的再添加现在的；删除与插入共用同一事务，避免中途失败留下空配置
     public void doUpdateBatchTransaction(List<Long> tribeIds,Long activityId){
         if(Objects.isNull(tribeIds)||tribeIds.isEmpty()){
             return;
         }
-        tribeValidator.validateTribeIds(tribeIds);
-        doDeleteBatchTransaction(activityId);
-        doSaveBatchTransaction(tribeIds,activityId);
-    }
-    public void doDeleteBatchTransaction(Long activityId){
+        List<ActivityCanEnrollTribeEntity> list= buildCanEnrollTribe(tribeIds,activityId);
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                LambdaQueryWrapper<ActivityCanEnrollTribeEntity> qw=
-                        new LambdaQueryWrapper<>();
-                qw.select(ActivityCanEnrollTribeEntity::getId)
-                        .eq(ActivityCanEnrollTribeEntity::getActivityId, activityId)
-                        .eq(ActivityCanEnrollTribeEntity::getDeletedFlag,false);
-                List<ActivityCanEnrollTribeEntity> list = canEnrollTribeManager.list(qw);
-                // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
-                if(list.isEmpty()){
-                    return;
-                }
-                for(ActivityCanEnrollTribeEntity e:list){
-                    e.setDeletedFlag(true);
-                }
-                if(!canEnrollTribeManager.updateBatchById(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doDeleteBatchTransaction 事务失败回滚：activityId={}",activityId,e);
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR,e);
-            }
+            deleteBatch(activityId);
+            saveBatch(list);
         });
+    }
 
+    /**
+     * 仅逻辑删除报名部落（事务内调用）
+     */
+    public void doDeleteBatchTransaction(Long activityId){
+        transactionTemplate.executeWithoutResult(status -> deleteBatch(activityId));
+    }
+
+    private void deleteBatch(Long activityId){
+        LambdaQueryWrapper<ActivityCanEnrollTribeEntity> qw=
+                new LambdaQueryWrapper<>();
+        qw.select(ActivityCanEnrollTribeEntity::getId)
+                .eq(ActivityCanEnrollTribeEntity::getActivityId, activityId)
+                .eq(ActivityCanEnrollTribeEntity::getDeletedFlag,false);
+        List<ActivityCanEnrollTribeEntity> list = canEnrollTribeManager.list(qw);
+        // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
+        if(list.isEmpty()){
+            return;
+        }
+        for(ActivityCanEnrollTribeEntity e:list){
+            e.setDeletedFlag(true);
+        }
+        if(!canEnrollTribeManager.updateBatchById(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
     /**

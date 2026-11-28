@@ -25,7 +25,7 @@ public class TribeValidator {
                     .selectByIds(ids)
                     .stream().filter(e->!e.getDeletedFlag())
                     .count()!=ids.size()){
-                throw new BusinessException(UserErrorCode.PARAM_ERROR,"提交的年级里有部落不存在");
+                throw new BusinessException(UserErrorCode.PARAM_ERROR,"提交的部落里有部落不存在");
             }
         }
     }

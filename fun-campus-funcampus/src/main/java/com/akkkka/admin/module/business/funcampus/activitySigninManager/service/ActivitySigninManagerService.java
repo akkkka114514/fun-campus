@@ -3,7 +3,6 @@ package com.akkkka.admin.module.business.funcampus.activitySigninManager.service
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import com.akkkka.admin.module.business.funcampus.activitySigninManager.domain.form.ActivitySigninManagerAddForm;
 import com.akkkka.admin.module.business.funcampus.activitySigninManager.domain.form.ActivitySigninManagerQueryForm;
@@ -28,8 +27,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import org.springframework.transaction.support.TransactionTemplate;
-
-import static cn.dev33.satoken.SaManager.log;
 
 /**
  * 活动签到管理员 Service
@@ -61,25 +58,31 @@ public class ActivitySigninManagerService {
                 .toList();
     }
 
-    public void doSaveBatchTransaction(List<Long> ids,Long belongToSchoolId,Long activityId){
+    /**
+     * 签到员参数校验（事务外调用）：null 表示不修改、空列表表示清空，均无需校验
+     */
+    public void validateReplaceIds(List<Long> ids,Long belongToSchoolId){
+        if(ids==null||ids.isEmpty()){
+            return;
+        }
         signInManagerValidator.validateSignInManagerIds(ids,belongToSchoolId);
-        List<ActivitySigninManagerEntity> list = buildSigninManagerList(ids,activityId);
-        transactionTemplate.executeWithoutResult(status -> {
-            try {
-                if(!signinManagerManager.saveBatch(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("批量插入signinManager，字段校验通过，数据库事务回滚" +
-                                ",exception message={}" +
-                                ",activity id={}" +
-                                ",signin manager ids={}",
-                        e.getMessage(),activityId, ids,e);
-                status.setRollbackOnly();
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-            }
-        });
+    }
 
+    /**
+     * 仅插入签到员（事务内），校验由调用方前置完成
+     */
+    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
+        if(ids==null||ids.isEmpty()){
+            return;
+        }
+        List<ActivitySigninManagerEntity> list = buildSigninManagerList(ids,activityId);
+        transactionTemplate.executeWithoutResult(status -> saveBatch(list));
+    }
+
+    private void saveBatch(List<ActivitySigninManagerEntity> list){
+        if(!signinManagerManager.saveBatch(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
     public List<ActivitySigninManagerEntity> buildSigninManagerList(List<Long> ids,Long activityId){
@@ -100,40 +103,42 @@ public class ActivitySigninManagerService {
         return result;
     }
 
-    //量不大，直接删掉原来的再添加现在的
-    public void doUpdateBatchTransaction(List<Long> signInManagerIds,Long schoolId,Long activityId){
-        if(Objects.isNull(signInManagerIds)||signInManagerIds.isEmpty()){
+    //量不大，直接删掉原来的再添加现在的；删除与插入共用同一事务，避免中途失败留下空配置
+    public void doUpdateBatchTransaction(List<Long> signInManagerIds,Long activityId){
+        if(signInManagerIds==null||signInManagerIds.isEmpty()){
             return;
         }
-        signInManagerValidator.validateSignInManagerIds(signInManagerIds,schoolId);
-        doDeleteBatchTransaction(activityId);
-        doSaveBatchTransaction(signInManagerIds,schoolId,activityId);
-    }
-    public void doDeleteBatchTransaction(Long activityId){
+        List<ActivitySigninManagerEntity> list = buildSigninManagerList(signInManagerIds,activityId);
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                LambdaQueryWrapper<ActivitySigninManagerEntity> qw=
-                        new LambdaQueryWrapper<>();
-                qw.select(ActivitySigninManagerEntity::getId)
-                        .eq(ActivitySigninManagerEntity::getActivityId, activityId)
-                        .eq(ActivitySigninManagerEntity::getDeletedFlag,false);
-                List<ActivitySigninManagerEntity> list = signinManagerManager.list(qw);
-                // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
-                if(list.isEmpty()){
-                    return;
-                }
-                for(ActivitySigninManagerEntity e:list){
-                    e.setDeletedFlag(true);
-                }
-                if(!signinManagerManager.updateBatchById(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doDeleteBatchTransaction signInManager 事务失败回滚：activityId={}",activityId,e);
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR,e);
-            }
+            deleteBatch(activityId);
+            saveBatch(list);
         });
+    }
 
+    /**
+     * 仅逻辑删除签到员（事务内调用）
+     */
+    public void doDeleteBatchTransaction(Long activityId){
+        transactionTemplate.executeWithoutResult(status -> deleteBatch(activityId));
+    }
+
+    private void deleteBatch(Long activityId){
+        LambdaQueryWrapper<ActivitySigninManagerEntity> qw=
+                new LambdaQueryWrapper<>();
+        qw.select(ActivitySigninManagerEntity::getId)
+                .eq(ActivitySigninManagerEntity::getActivityId, activityId)
+                .eq(ActivitySigninManagerEntity::getDeletedFlag,false);
+        List<ActivitySigninManagerEntity> list = signinManagerManager.list(qw);
+        // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
+        if(list.isEmpty()){
+            return;
+        }
+        for(ActivitySigninManagerEntity e:list){
+            e.setDeletedFlag(true);
+        }
+        if(!signinManagerManager.updateBatchById(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
     /**

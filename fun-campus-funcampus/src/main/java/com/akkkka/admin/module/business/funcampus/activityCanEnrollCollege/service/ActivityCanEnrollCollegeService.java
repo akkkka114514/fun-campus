@@ -90,23 +90,31 @@ public class ActivityCanEnrollCollegeService {
         }
         return collegeIds;
     }
-    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
-        if(ids.isEmpty()){
+    /**
+     * 报名学院参数校验（事务外调用）：null 表示不修改、空列表表示清空，均无需校验
+     */
+    public void validateReplaceIds(List<Long> ids){
+        if(ids==null||ids.isEmpty()){
             return;
         }
         collegeValidator.validateCollegeIds(ids);
-        List<ActivityCanEnrollCollegeEntity> list=buildCanEnrollCollege(ids,activityId);
-        transactionTemplate.executeWithoutResult(status -> {
-            try{
-                if(!canEnrollCollegeManager.saveBatch(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.warn("事务失败：插入能报名的学院失败：List<ActivityCanEnrollCollegeEntity>={}",list,e);
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-            }
+    }
 
-        });
+    /**
+     * 仅插入报名学院（事务内），校验由调用方前置完成
+     */
+    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
+        if(ids==null||ids.isEmpty()){
+            return;
+        }
+        List<ActivityCanEnrollCollegeEntity> list=buildCanEnrollCollege(ids,activityId);
+        transactionTemplate.executeWithoutResult(status -> saveBatch(list));
+    }
+
+    private void saveBatch(List<ActivityCanEnrollCollegeEntity> list){
+        if(!canEnrollCollegeManager.saveBatch(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
 
@@ -125,39 +133,42 @@ public class ActivityCanEnrollCollegeService {
         return collegeList;
     }
 
-    //量不大，直接删掉原来的再添加现在的
+    //量不大，直接删掉原来的再添加现在的；删除与插入共用同一事务，避免中途失败留下空配置
     public void doUpdateBatchTransaction(List<Long> collegeIds,Long activityId){
         if(Objects.isNull(collegeIds)||collegeIds.isEmpty()){
             return;
         }
-        collegeValidator.validateCollegeIds(collegeIds);
-        doDeleteBatchTransaction(activityId);
-        doSaveBatchTransaction(collegeIds,activityId);
-    }
-    public void doDeleteBatchTransaction(Long activityId){
+        List<ActivityCanEnrollCollegeEntity> list=buildCanEnrollCollege(collegeIds,activityId);
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                LambdaQueryWrapper<ActivityCanEnrollCollegeEntity> qw=
-                        new LambdaQueryWrapper<>();
-                qw.select(ActivityCanEnrollCollegeEntity::getId)
-                        .eq(ActivityCanEnrollCollegeEntity::getActivityId, activityId)
-                        .eq(ActivityCanEnrollCollegeEntity::getDeletedFlag,false);
-                List<ActivityCanEnrollCollegeEntity> list = canEnrollCollegeManager.list(qw);
-                // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
-                if(list.isEmpty()){
-                    return;
-                }
-                for(ActivityCanEnrollCollegeEntity e:list){
-                    e.setDeletedFlag(true);
-                }
-                if(!canEnrollCollegeManager.updateBatchById(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doDeleteBatchTransaction 事务失败回滚：activityId={}",activityId,e);
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR,e);
-            }
+            deleteBatch(activityId);
+            saveBatch(list);
         });
+    }
+
+    /**
+     * 仅逻辑删除报名学院（事务内调用）
+     */
+    public void doDeleteBatchTransaction(Long activityId){
+        transactionTemplate.executeWithoutResult(status -> deleteBatch(activityId));
+    }
+
+    private void deleteBatch(Long activityId){
+        LambdaQueryWrapper<ActivityCanEnrollCollegeEntity> qw=
+                new LambdaQueryWrapper<>();
+        qw.select(ActivityCanEnrollCollegeEntity::getId)
+                .eq(ActivityCanEnrollCollegeEntity::getActivityId, activityId)
+                .eq(ActivityCanEnrollCollegeEntity::getDeletedFlag,false);
+        List<ActivityCanEnrollCollegeEntity> list = canEnrollCollegeManager.list(qw);
+        // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
+        if(list.isEmpty()){
+            return;
+        }
+        for(ActivityCanEnrollCollegeEntity e:list){
+            e.setDeletedFlag(true);
+        }
+        if(!canEnrollCollegeManager.updateBatchById(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
     public PageResult<ActivityCanEnrollCollegeVO> queryPage(ActivityCanEnrollCollegeQueryForm queryForm) {

@@ -89,18 +89,31 @@ public class ActivityCanEnrollGradeService {
                 .toList();
     }
 
-    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
-        if(ids.isEmpty()){
+    /**
+     * 报名年级参数校验（事务外调用）：null 表示不修改、空列表表示清空，均无需校验
+     */
+    public void validateReplaceIds(List<Long> ids){
+        if(ids==null||ids.isEmpty()){
             return;
         }
         gradeValidator.validateGradeIds(ids);
+    }
+
+    /**
+     * 仅插入报名年级（事务内），校验由调用方前置完成
+     */
+    public void doSaveBatchTransaction(List<Long> ids,Long activityId){
+        if(ids==null||ids.isEmpty()){
+            return;
+        }
         List<ActivityCanEnrollGradeEntity> list = buildCanEnrollGrade(ids,activityId);
-        transactionTemplate.executeWithoutResult(status -> {
-            if(!canEnrollGradeManager.saveBatch(list)){
-                log.warn("事务失败：插入能报名的年级失败：List<ActivityCanEnrollGradeEntity>={}",list);
-                status.setRollbackOnly();
-            }
-        });
+        transactionTemplate.executeWithoutResult(status -> saveBatch(list));
+    }
+
+    private void saveBatch(List<ActivityCanEnrollGradeEntity> list){
+        if(!canEnrollGradeManager.saveBatch(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
     public List<ActivityCanEnrollGradeEntity> buildCanEnrollGrade(List<Long> ids,Long activityId){
         List<ActivityCanEnrollGradeEntity> gradeList=new ArrayList<>();
@@ -116,40 +129,42 @@ public class ActivityCanEnrollGradeService {
         });
         return gradeList;
     }
-    //量不大，直接删掉原来的再添加现在的
+    //量不大，直接删掉原来的再添加现在的；删除与插入共用同一事务，避免中途失败留下空配置
     public void doUpdateBatchTransaction(List<Long> gradeIds,Long activityId){
         if(Objects.isNull(gradeIds)||gradeIds.isEmpty()){
             return;
         }
-        gradeValidator.validateGradeIds(gradeIds);
-        doDeleteBatchTransaction(activityId);
-        doSaveBatchTransaction(gradeIds,activityId);
-    }
-    public void doDeleteBatchTransaction(Long activityId){
+        List<ActivityCanEnrollGradeEntity> list = buildCanEnrollGrade(gradeIds,activityId);
         transactionTemplate.executeWithoutResult(status -> {
-            try {
-                LambdaQueryWrapper<ActivityCanEnrollGradeEntity> qw=
-                        new LambdaQueryWrapper<>();
-                qw.select(ActivityCanEnrollGradeEntity::getId)
-                        .eq(ActivityCanEnrollGradeEntity::getActivityId, activityId)
-                        .eq(ActivityCanEnrollGradeEntity::getDeletedFlag,false);
-                List<ActivityCanEnrollGradeEntity> list = canEnrollGradeManager.list(qw);
-                // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
-                if(list.isEmpty()){
-                    return;
-                }
-                for(ActivityCanEnrollGradeEntity e:list){
-                    e.setDeletedFlag(true);
-                }
-                if(!canEnrollGradeManager.updateBatchById(list)){
-                    throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
-                }
-            }catch (Exception e){
-                log.error("doDeleteBatchTransaction 事务失败回滚：activityId={}",activityId,e);
-                throw new BusinessException(SystemErrorCode.SYSTEM_ERROR,e);
-            }
+            deleteBatch(activityId);
+            saveBatch(list);
         });
+    }
 
+    /**
+     * 仅逻辑删除报名年级（事务内调用）
+     */
+    public void doDeleteBatchTransaction(Long activityId){
+        transactionTemplate.executeWithoutResult(status -> deleteBatch(activityId));
+    }
+
+    private void deleteBatch(Long activityId){
+        LambdaQueryWrapper<ActivityCanEnrollGradeEntity> qw=
+                new LambdaQueryWrapper<>();
+        qw.select(ActivityCanEnrollGradeEntity::getId)
+                .eq(ActivityCanEnrollGradeEntity::getActivityId, activityId)
+                .eq(ActivityCanEnrollGradeEntity::getDeletedFlag,false);
+        List<ActivityCanEnrollGradeEntity> list = canEnrollGradeManager.list(qw);
+        // 空集合调用 updateBatchById 返回 false，会误报系统错误；无配置行本就无需删除
+        if(list.isEmpty()){
+            return;
+        }
+        for(ActivityCanEnrollGradeEntity e:list){
+            e.setDeletedFlag(true);
+        }
+        if(!canEnrollGradeManager.updateBatchById(list)){
+            throw new BusinessException(SystemErrorCode.SYSTEM_ERROR);
+        }
     }
 
     public PageResult<ActivityCanEnrollGradeVO> queryPage(ActivityCanEnrollGradeQueryForm queryForm) {

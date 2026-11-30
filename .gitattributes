@@ -1,0 +1,27 @@
+# 统一换行，避免 Windows 开发机与 CI 产生整文件 diff
+* text=auto
+
+*.java   text eol=lf
+*.js     text eol=lf
+*.cjs    text eol=lf
+*.mjs    text eol=lf
+*.vue    text eol=lf
+*.json   text eol=lf
+*.md     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.sql    text eol=lf
+*.sh     text eol=lf
+
+# Windows 脚本保持 CRLF（PowerShell 5.1 兼容）
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+
+# 二进制
+*.jar    binary
+*.png    binary
+*.jpg    binary
+*.gif    binary
+*.woff   binary
+*.woff2  binary

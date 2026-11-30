@@ -2,5 +2,10 @@
   "dependencies": {
     "@dcloudio/uni-ui": "^1.5.11",
     "uni-ui": "^1.0.0"
+  },
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^11.17.1",
+    "mermaid": "^11.17.2",
+    "repomix": "^1.14.0"
   }
 }

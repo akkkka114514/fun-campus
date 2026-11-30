@@ -94,6 +94,20 @@ scripts\fc.ps1 api:check              # 接口契约与运行中的服务比对
 | `scripts\fc.ps1 build:app` | 学生端 H5 构建 | 需 `danger-full-access` |
 | `scripts\fc.ps1 hooks` | 安装提交信息钩子（`core.hooksPath`） | 无 |
 
+**工程工具链**（仓库根 `npm` 脚本，不参与构建，详见 [ADR-0009](./docs/adr/20261130-0009-engineering-toolchain.md)）：
+
+| 命令 | 作用 | 前置条件 |
+|------|------|----------|
+| `npm run pack:ai` | 把仓库压成单文件喂给 AI（Repomix） | 根 `node_modules` |
+| `npm run pack:docs` | 只打包文档与 AGENTS.md | 同上 |
+| `npm run diagram -- -i x.mmd -o x.svg` | Mermaid 渲染（`PUPPETEER_EXECUTABLE_PATH` 指向本机 Edge） | 需 `danger-full-access` |
+| `npm run adr:new -- "标题"` | 新建 ADR，自动编号并更新索引 | Git Bash + `ADR_SLUG=<ascii-slug>` |
+| `npm run adr:list` | 列出 ADR | Git Bash |
+| `npm run adr:site` | 构建 ADR 静态站点到 `.log4brains/out` | 需 `danger-full-access` |
+
+架构模型（Structurizr C4）见 [tools/structurizr/README.md](./tools/structurizr/README.md)；
+Spec Kit 的 `/speckit-*` 技能装在 `.dsh/skills/`，随仓库分发，无需本地安装即对 DSH 生效。
+
 **需要精确控制时**（例如只跑一个模块/一个测试类），用这些命令，不要自创：
 
 ```powershell

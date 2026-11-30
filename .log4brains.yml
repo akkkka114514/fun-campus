@@ -1,0 +1,4 @@
+project:
+  name: fun-campus
+  tz: Asia/Shanghai
+  adrFolder: ./docs/adr

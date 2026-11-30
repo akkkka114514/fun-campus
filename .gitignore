@@ -20,8 +20,11 @@ target/
 
 ### front ###
 **/dist
-**/node_modules
 **/.vscode
+
+### 依赖目录（任意层级，含根目录的工具链 node_modules） ###
+node_modules/
+**/node_modules/
 
 ### 面试准备文档（不入库） ###
 面试冲刺计划.md
@@ -39,6 +42,19 @@ data/
 
 ### AI 工程化临时产物 ###
 tmp/
+repomix-output.xml
+
+### 工程工具链二进制（structurizr-cli 解压产物，约 104 MB，不入库） ###
+/tools/structurizr/*
+!/tools/structurizr/README.md
+
+### Mermaid CLI 渲染出的图（按需生成，不入库） ###
+/docs/**/diagrams/*.svg
+
+### log4brains 构建产物（`npm run adr:site` 可重新生成） ###
+.log4brains/
+
+### Spec Kit 安装的 CLI 与 Python 运行时（约 200 MB，不入库，见 ADR-0009） ###
+/tools/spec-kit/
 eslint-report.json
 .eslintcache
-

@@ -1,0 +1,16 @@
+{
+  "integration": "dsh",
+  "version": "1.4.6.dev0",
+  "installed_at": "2026-11-30T08:40:04.494204+00:00",
+  "files": {
+    ".dsh/skills/speckit-analyze/SKILL.md": "cb021ff6b288480b50f707d537bdecf5d066c3e0a20374ad8caf83eb8325698e",
+    ".dsh/skills/speckit-clarify/SKILL.md": "4b177bfab1e23a9b9bb1b693a8953456d40577470f263780811ee361de1eebb0",
+    ".dsh/skills/speckit-constitution/SKILL.md": "1c9273a57834d205a0378e77dd7aa67297ea4d7622f19d7d8121f506a2caef35",
+    ".dsh/skills/speckit-implement/SKILL.md": "d62e75f13c5da47277061196564ede43a014c9451f9c6c4be70d9ce63c9dd8dc",
+    ".dsh/skills/speckit-converge/SKILL.md": "3d2d8976ad7ebfa31170e12368e47db9ecb88d5de21e65b804ba0a125dcfa30c",
+    ".dsh/skills/speckit-plan/SKILL.md": "e97a23b8c85f2984b924f2b7071ae2af78b03b889fa2bf53efd59c295fc79ba6",
+    ".dsh/skills/speckit-checklist/SKILL.md": "2db24d503de1232e76e148957bfdcc80bcdc35585c9a1270a80ae5b0228c7a8a",
+    ".dsh/skills/speckit-specify/SKILL.md": "cb4fb753814e1dad86d95d76319d09b1ef91663ea893d3fd3c48ed469f909459",
+    ".dsh/skills/speckit-tasks/SKILL.md": "02ef1efe19e028ebc21c8a5f8a553f0ee6104f202546bf26122af347a98d7fb1"
+  }
+}

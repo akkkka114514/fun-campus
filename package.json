@@ -1,11 +1,27 @@
 {
+  "name": "fun-campus-tooling",
+  "private": true,
+  "description": "仓库级工程工具链（不参与构建）：AI 上下文打包、文档图示、架构模型导出",
+  "scripts": {
+    "pack:ai": "repomix --output tmp/repomix-output.xml",
+    "pack:docs": "repomix --include \"docs/**,AGENTS.md,README.md\" --output tmp/repomix-docs.xml",
+    "diagram": "mmdc",
+    "adr:new": "bash tools/adr-tools/src/adr new",
+    "adr:list": "bash tools/adr-tools/src/adr list",
+    "adr:site": "log4brains build"
+  },
   "dependencies": {
     "@dcloudio/uni-ui": "^1.5.11",
     "uni-ui": "^1.0.0"
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "^11.17.1",
+    "log4brains": "^1.1.0",
     "mermaid": "^11.17.2",
     "repomix": "^1.14.0"
+  },
+  "overrides": {
+    "react": "17.0.2",
+    "react-dom": "17.0.2"
   }
 }

@@ -6,7 +6,7 @@
 
 ## 背景
 
-[ADR-0004](./0004-offline-quality-gates.md) 已接受「自研 Node 检查」这一取舍，并写明其代价：
+[ADR-0004](./20261130-0004-offline-quality-gates.md) 已接受「自研 Node 检查」这一取舍，并写明其代价：
 没有完整 AST、没有字节码级分析、没有自动修复。该 ADR 的退出条件是
 **「当 CI 能稳定访问 Maven Central/npm 时」**按 Spotless → Checkstyle → ArchUnit 顺序迁移。
 

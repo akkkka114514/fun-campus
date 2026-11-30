@@ -32,8 +32,8 @@ scripts\fc.ps1 dev:backend   # 后端 :1024，接口文档 http://127.0.0.1:1024
 | 查规则 / 查决策 | [AGENTS.md](AGENTS.md) · [docs/architecture.md](docs/architecture.md) · [docs/adr/README.md](docs/adr/README.md) |
 
 门禁覆盖：AGENTS.md 完整性、模块依赖矩阵、Java 静态规则、ADR 与文档链接、OpenAPI 契约漂移、
-SQL 迁移规范、生产配置明文凭据、Conventional Commits。设计取舍见 [ADR-0004](docs/adr/0004-offline-quality-gates.md)
-与 [ADR-0006](docs/adr/0006-ai-operable-engineering.md)。
+SQL 迁移规范、生产配置明文凭据、Conventional Commits。设计取舍见 [ADR-0004](docs/adr/20261130-0004-offline-quality-gates.md)
+与 [ADR-0006](docs/adr/20261130-0006-ai-operable-engineering.md)。
 
 ---
 

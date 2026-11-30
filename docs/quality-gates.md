@@ -1,4 +1,4 @@
-﻿# 质量门禁清单
+# 质量门禁清单
 
 一条命令跑全部：`scripts/fc.ps1 check`（等价于 `node tools/checks/all.mjs`）。
 所有门禁都是**离线、零依赖、跨平台**的，CI 与本地跑的是同一套代码。
@@ -10,7 +10,7 @@
 | `agents` | AGENTS.md 缺章节、引用不存在的路径、模块缺局部约定 | `tools/checks/agents.mjs` | 按提示补章节/改路径；模块目录新增时补 `AGENTS.md` |
 | `boundaries` | 新增未登记的模块依赖、`support-*` 引用业务包、前端页面直连 axios | `tools/checks/boundaries.mjs` | 先写 ADR → 改 `MATRIX` → 改 pom；或改回依赖 |
 | `java` | 通配符 import、`System.out`、`printStackTrace`、空 catch、`@Autowired`、包路径不符、controller 命名 | `tools/checks/java.mjs` + `legacy-java.json` | 新文件直接改；老文件不得新增违规 |
-| `docs` | 缺必备文档、ADR 编号/章节/状态不合规、索引漏项、相对链接失效 | `tools/checks/docs.mjs` | 补文件/补链接/改编号（编号不可复用） |
+| `docs` | 缺必备文档、ADR 命名（`YYYYMMDD-NNNN-slug.md`）/编号连续性/章节/状态不合规、索引漏项、相对链接失效 | `tools/checks/docs.mjs` | 补文件/补链接/改编号（编号不可复用）；新建用 `npm run adr:new` |
 | `contract` | OpenAPI 快照缺失或结构异常；`--live` 时与服务端漂移 | `tools/checks/contract.mjs` | 启动后端后 `fc api:update`，随代码一起提交快照 |
 | `sql` | 合并脚本被破坏、迁移文件命名/头部缺失、未标注的破坏性语句 | `tools/checks/sql.mjs` | 按 `sql_script/mysql/migrations/README.md` 修正 |
 | `secrets` | `pre/prod` 配置出现明文口令、仓库出现私钥 | `tools/checks/secrets.mjs` | 改成 `${ENV_VAR}`；本地默认值只允许在 dev/test |

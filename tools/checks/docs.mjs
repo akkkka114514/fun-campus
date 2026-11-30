@@ -10,8 +10,20 @@ const REQUIRED_DOCS = [
   'docs/adr/README.md',
 ];
 
-const ADR_SECTIONS = ['## 状态', '## 背景', '## 决策', '## 后果'];
-const ADR_STATUS = /^## 状态\s*\n+\s*(提议|已接受|已废弃|已取代|Proposed|Accepted|Deprecated|Superseded)/m;
+// 允许中英文章节名：本仓库历史 ADR 是中文，adr-tools 默认模板是英文。
+// 成对出现即可，不要求全篇统一（迁移期会出现混写）。
+const ADR_SECTIONS = [
+  ['## 状态', '## Status'],
+  ['## 背景', '## Context'],
+  ['## 决策', '## Decision'],
+  ['## 后果', '## Consequences'],
+];
+// adr-tools 写的是裸 `Accepted` 一行；本仓库历史写法是 `已接受（2026-11-30）`。
+const ADR_STATUS =
+  /^## (?:状态|Status)\s*\n+\s*(?:\*\*|__)?\s*(提议|已接受|已废弃|已取代|Proposed|Accepted|Deprecated|Superseded)/m;
+// 命名：YYYYMMDD-NNNN-kebab-case.md
+// 日期段给 log4brains 排序，NNNN 段保留决策序列并供本文件校验连续性。
+const ADR_FILE = /^(\d{8})-(\d{4})-([a-z0-9][a-z0-9-]*)\.md$/;
 
 const LINK = /!?\[[^\]]*\]\(([^)]+)\)/g;
 
@@ -41,22 +53,42 @@ export async function run() {
   if (fs.existsSync(adrDir)) {
     const files = fs
       .readdirSync(adrDir)
-      .filter((f) => f.endsWith('.md') && f !== 'README.md')
+      .filter((f) => f.endsWith('.md') && f.toLowerCase() !== 'readme.md')
       .sort();
-    const numbers = files.map((f) => Number(/^(\d{4})-/.exec(f)?.[1] ?? NaN));
-    files.forEach((file, index) => {
-      if (!/^\d{4}-[a-z0-9][a-z0-9-]*\.md$/.test(file)) {
-        failures.push(`docs/adr/${file}: 命名必须是 NNNN-kebab-case.md`);
+    for (const file of files) {
+      if (!ADR_FILE.test(file)) {
+        failures.push(`docs/adr/${file}: 命名必须是 YYYYMMDD-NNNN-kebab-case.md`);
       }
-      if (numbers[index] !== index + 1) {
-        failures.push(`docs/adr/${file}: ADR 编号必须从 0001 连续递增（期望 ${String(index + 1).padStart(4, '0')}）`);
+    }
+
+    // 连续性按 NNNN 判断，而不是按文件名排序——日期前缀变化不应打乱决策序列。
+    const numbered = files
+      .map((file) => ({ file, match: ADR_FILE.exec(file) }))
+      .filter((entry) => entry.match)
+      .map(({ file, match }) => ({ file, date: match[1], n: Number(match[2]) }))
+      .sort((a, b) => a.n - b.n);
+
+    numbered.forEach(({ file, date, n }, index) => {
+      const month = Number(date.slice(4, 6));
+      const day = Number(date.slice(6, 8));
+      if (month < 1 || month > 12 || day < 1 || day > 31) {
+        failures.push(`docs/adr/${file}: 日期段 ${date} 不是合法日期`);
+      }
+      if (n !== index + 1) {
+        failures.push(
+          `docs/adr/${file}: ADR 编号必须从 0001 连续递增（期望 ${String(index + 1).padStart(4, '0')}）`
+        );
       }
       const text = fs.readFileSync(path.join(adrDir, file), 'utf8');
-      for (const section of ADR_SECTIONS) {
-        if (!text.includes(section)) failures.push(`docs/adr/${file}: 缺少章节「${section}」`);
+      for (const aliases of ADR_SECTIONS) {
+        if (!aliases.some((section) => text.includes(section))) {
+          failures.push(`docs/adr/${file}: 缺少章节「${aliases[0]}」（或英文 ${aliases[1].slice(3)}）`);
+        }
       }
       if (!ADR_STATUS.test(text)) {
-        failures.push(`docs/adr/${file}: 「## 状态」必须是 提议 / 已接受 / 已废弃 / 已取代 之一`);
+        failures.push(
+          `docs/adr/${file}: 「## 状态」必须是 提议 / 已接受 / 已废弃 / 已取代（或 Proposed / Accepted / Deprecated / Superseded）`
+        );
       }
       if (!/^# .+/m.test(text)) failures.push(`docs/adr/${file}: 缺少一级标题`);
     });

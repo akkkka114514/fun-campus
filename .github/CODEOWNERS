@@ -1,0 +1,21 @@
+# 关键路径必须人工 review
+# 说明：CODEOWNERS 只影响 review 指派；分支保护里需要开启 "Require review from Code Owners"。
+
+# 资金链路
+/fun-campus-support-pay/                @akkkka114514
+/fun-campus-support-pay-mock/           @akkkka114514
+/fun-campus-funcampus/src/main/java/com/akkkka/admin/module/business/funcampus/activityOrder/ @akkkka114514
+
+# 数据库与配置
+/sql_script/                            @akkkka114514
+/fun-campus-core/src/main/resources/    @akkkka114514
+/fun-campus-admin/src/main/resources/   @akkkka114514
+
+# 质量门禁本身：改门禁必须慎重
+/tools/checks/                          @akkkka114514
+/.github/                               @akkkka114514
+/schemas/                               @akkkka114514
+
+# 架构与决策记录
+AGENTS.md                               @akkkka114514
+/docs/                                  @akkkka114514

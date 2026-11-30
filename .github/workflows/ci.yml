@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  HEAD_SHA: ${{ github.sha }}
+  MYSQL_ROOT_PASSWORD: Qw020829@qazwsx
+
+jobs:
+  governance:
+    name: governance (gates / contract / commits / sql)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: collect commit messages (Conventional Commits)
+        run: |
+          mkdir -p tmp
+          if [ -n "$BASE_SHA" ] && git rev-parse --verify --quiet "$BASE_SHA" >/dev/null; then
+            git log --pretty=format:%x00%B "$BASE_SHA..$HEAD_SHA" > tmp/commit-messages.txt
+          else
+            git log -1 --pretty=format:%x00%B > tmp/commit-messages.txt
+          fi
+
+      - name: quality gates
+        run: node tools/checks/all.mjs
+
+      - name: sql guard (merged script is frozen)
+        run: |
+          if [ -z "$BASE_SHA" ]; then exit 0; fi
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          echo "$changed" | grep -q 'sql_script/mysql/fun-campus-merged.sql' || exit 0
+          echo "$changed" | grep -qE 'sql_script/mysql/migrations/[0-9]{4}-.*\.sql' \
+            || { echo "::error::fun-campus-merged.sql is frozen; add a migration file under sql_script/mysql/migrations/"; exit 1; }
+
+  backend:
+    name: backend (mvn test)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: Qw020829@qazwsx
+          MYSQL_DATABASE: fc_portal
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pQw020829@qazwsx"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: initialize database
+        run: |
+          mysql -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS fc_portal DEFAULT CHARSET utf8mb4;"
+          mysql -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" fc_portal < sql_script/mysql/fun-campus-merged.sql
+      - name: test
+        run: mvn -B -ntp test
+
+  frontend:
+    name: frontend (admin web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smart-admin-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: smart-admin-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build:prod
+
+  student-app:
+    name: frontend (student app)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fun-campus-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: fun-campus-app/package-lock.json
+      - run: npm ci
+      - run: npm run build:h5

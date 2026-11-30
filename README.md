@@ -12,6 +12,31 @@
 
 ---
 
+## 5 分钟跑起来（人类与 AI 代理同一入口）
+
+```powershell
+$env:JAVA_HOME = 'F:\java21'
+scripts\fc.ps1 doctor        # 工具链 / MySQL / Redis / 端口自检
+scripts\fc.ps1 dev:redis     # 本地 Redis（后台任务）
+scripts\fc.ps1 dev:backend   # 后端 :1024，接口文档 http://127.0.0.1:1024/v3/api-docs
+```
+
+工程化入口（这是本仓库与普通课程项目的最大区别）：
+
+| 要做什么 | 一条命令 / 一个文件 |
+|----------|---------------------|
+| 提交前自检 | `scripts\fc.ps1 check`（8 类门禁，离线约 2 秒） |
+| 编译 + 单测 | `scripts\fc.ps1 verify` |
+| 全量测试（含集成测试） | `scripts\fc.ps1 test` |
+| 改完接口 | `scripts\fc.ps1 api:update`（更新 `schemas/openapi.json`） |
+| 查规则 / 查决策 | [AGENTS.md](AGENTS.md) · [docs/architecture.md](docs/architecture.md) · [docs/adr/README.md](docs/adr/README.md) |
+
+门禁覆盖：AGENTS.md 完整性、模块依赖矩阵、Java 静态规则、ADR 与文档链接、OpenAPI 契约漂移、
+SQL 迁移规范、生产配置明文凭据、Conventional Commits。设计取舍见 [ADR-0004](docs/adr/0004-offline-quality-gates.md)
+与 [ADR-0006](docs/adr/0006-ai-operable-engineering.md)。
+
+---
+
 ## 核心亮点
 
 | 能力 | 说明 |

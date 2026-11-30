@@ -55,18 +55,14 @@
       row-key="id"
       bordered
     >
-      <template #bodyCell="{ text, record, index, column }">
+      <template #bodyCell="{ text, record, column }">
         <template v-if="column.dataIndex === 'disabledFlag'">
           <a-tag :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'operate'">
           <div class="smart-table-operate">
             <a-button v-privilege="'system:backendUser:update'" type="link" size="small" @click="showDrawer(record)">编辑</a-button>
-            <a-button
-              v-privilege="'system:backendUser:password:reset'"
-              type="link"
-              size="small"
-              @click="resetPassword(record.id, record.username)"
+            <a-button v-privilege="'system:backendUser:password:reset'" type="link" size="small" @click="resetPassword(record.id, record.username)"
               >重置密码</a-button
             >
             <a-button v-privilege="'system:backendUser:disabled'" type="link" @click="updateDisabled(record.id, record.disabledFlag)">{{
@@ -256,7 +252,6 @@
       onCancel() {},
     });
   }
-
 
   // ----------------------- 添加、修改、禁用、重置密码 ------------------------------------
 

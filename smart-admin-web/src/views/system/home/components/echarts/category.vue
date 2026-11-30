@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/multi-word-component-names -- 路由页面/模板遗留组件，文件名即页面名 -->
 <template>
   <default-home-card icon="Profile" title="销量统计">
     <div class="echarts-box">

@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/multi-word-component-names -- 路由页面/模板遗留组件，文件名即页面名 -->
 <!--
   * 404 不存在 页面
   * 

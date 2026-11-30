@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/multi-word-component-names -- 路由页面/模板遗留组件，文件名即页面名 -->
 <template>
   <default-home-card icon="BarChartOutlined" title="代码提交量">
     <div class="echarts-box">

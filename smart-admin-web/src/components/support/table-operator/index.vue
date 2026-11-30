@@ -49,7 +49,7 @@
     // 表格列数组
     modelValue: {
       type: Array,
-      default: [],
+      default: () => [],
     },
     // 刷新表格函数
     refresh: {
@@ -90,7 +90,6 @@
 
   //构建用户的数据列
   async function buildUserTableColumns() {
-
     if (!props.tableId) {
       return;
     }

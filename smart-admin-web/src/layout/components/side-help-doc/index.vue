@@ -29,10 +29,14 @@
     <!-----文档列表---->
     <div class="help-doc-list">
       <div class="help-doc-item-all">
-        <router-link tag="a" target="_blank" :to="{ path: '/help-doc/detail' }">系统帮助文档 >></router-link>
+        <router-link v-slot="{ href, navigate }" :to="{ path: '/help-doc/detail' }" custom>
+          <a :href="href" target="_blank" @click="navigate">系统帮助文档 >></a>
+        </router-link>
       </div>
       <div class="help-doc-item" v-for="item in helpDocList" :key="item.helpDocId">
-        <router-link tag="a" target="_blank" :to="{ path: '/help-doc/detail', query: { helpDocId: item.helpDocId } }">{{ item.title }}</router-link>
+        <router-link v-slot="{ href, navigate }" :to="{ path: '/help-doc/detail', query: { helpDocId: item.helpDocId } }" custom>
+          <a :href="href" target="_blank" @click="navigate">{{ item.title }}</a>
+        </router-link>
       </div>
     </div>
 

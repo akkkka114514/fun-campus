@@ -64,9 +64,9 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'title'">
-          <router-link tag="a" target="_blank" :to="{ path: '/help-doc/detail', query: { helpDocId: record.helpDocId } }">{{
-            record.title
-          }}</router-link>
+          <router-link v-slot="{ href, navigate }" :to="{ path: '/help-doc/detail', query: { helpDocId: record.helpDocId } }" custom>
+            <a :href="href" target="_blank" @click="navigate">{{ record.title }}</a>
+          </router-link>
         </template>
         <template v-else-if="column.dataIndex === 'action'">
           <div class="smart-table-operate">

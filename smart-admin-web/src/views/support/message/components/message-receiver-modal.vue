@@ -34,8 +34,7 @@
         selectedRowKeys: selectedRowKeyList,
         onChange: onSelectChange,
       }"
-    >
-    </a-table>
+    />
     <div class="smart-query-table-page">
       <a-pagination
         showSizeChanger

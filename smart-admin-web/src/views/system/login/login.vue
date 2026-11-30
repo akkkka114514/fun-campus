@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/multi-word-component-names -- 路由页面/模板遗留组件，文件名即页面名 -->
 <!--
   * 登录
   *
@@ -14,16 +15,14 @@
       <div class="welcome">
         <p>欢迎登录 Fun Campus 管理后台</p>
         <p class="desc">
-          Fun Campus 校园活动管理平台
-          基于 SpringBoot + Sa-Token + MyBatis-Plus 和 Vue3 + Vite5 + Ant Design Vue 4 构建，
+          Fun Campus 校园活动管理平台 基于 SpringBoot + Sa-Token + MyBatis-Plus 和 Vue3 + Vite5 + Ant Design Vue 4 构建，
           覆盖活动发布、报名审核、签到签退、付费报名、活动评论与热度榜等校园活动全流程。
           <br />
           <br />
           <span class="setence">
             一站式校园活动管理：
             <br />
-            &nbsp;&nbsp;&nbsp;&nbsp;从活动发布、多级审核，到报名、签到、签退、评论互动，
-            让校园里的每一场活动都井井有条。
+            &nbsp;&nbsp;&nbsp;&nbsp;从活动发布、多级审核，到报名、签到、签退、评论互动， 让校园里的每一场活动都井井有条。
             <br />
             愿每一场校园活动，都能被认真对待 !<br />
             保持谦逊，保持学习，热爱代码，更热爱生活 !<br />
@@ -108,7 +107,7 @@
   import { localSave } from '/@/utils/local-util.js';
   import LocalStorageKeyConst from '/@/constants/local-storage-key-const.js';
   import { useDictStore } from '/@/store/modules/system/dict.js';
-  import {dictApi} from "/@/api/support/dict-api.js";
+  import { dictApi } from '/@/api/support/dict-api.js';
 
   //--------------------- 登录表单 ---------------------------------
 

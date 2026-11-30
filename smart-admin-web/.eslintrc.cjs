@@ -14,7 +14,8 @@ module.exports = {
   },
   parser: 'vue-eslint-parser', //使用vue-eslint-parser 来解析vue文件中的 template和script
   parserOptions: {
-    ecmaVersion: 12, // 默认情况下，ESLint使用的是ECMAScript5语法，此处我们设置的选项是 es12
+    // 2022：项目里用到了顶层 await（main.js 启动流程），ES2022 才支持
+    ecmaVersion: 2022,
     sourceType: 'module', // 指定js导入的方式
   },
   extends: ['plugin:vue/vue3-essential', 'eslint:recommended', 'plugin:vue/base'],

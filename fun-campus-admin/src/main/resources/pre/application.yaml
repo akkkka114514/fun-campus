@@ -23,4 +23,4 @@ spring:
   # Spring AI（OpenAI 兼容协议）占位配置：未配置真实 key 时避免自动装配失败，接入真实模型时替换
   ai:
     openai:
-      api-key: placeholder-api-key
+      api-key: ${FUN_CAMPUS_AI_CHAT_API_KEY:placeholder-api-key}

@@ -1,7 +1,11 @@
 package com.akkkka.admin.module.system.support;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.akkkka.module.support.helpdoc.domain.form.*;
+import com.akkkka.module.support.helpdoc.domain.form.HelpDocAddForm;
+import com.akkkka.module.support.helpdoc.domain.form.HelpDocCatalogAddForm;
+import com.akkkka.module.support.helpdoc.domain.form.HelpDocCatalogUpdateForm;
+import com.akkkka.module.support.helpdoc.domain.form.HelpDocQueryForm;
+import com.akkkka.module.support.helpdoc.domain.form.HelpDocUpdateForm;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -15,7 +19,12 @@ import com.akkkka.module.support.helpdoc.domain.vo.HelpDocVO;
 import com.akkkka.module.support.helpdoc.service.HelpDocCatalogService;
 import com.akkkka.module.support.helpdoc.service.HelpDocService;
 import com.akkkka.module.support.repeatsubmit.annoation.RepeatSubmit;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

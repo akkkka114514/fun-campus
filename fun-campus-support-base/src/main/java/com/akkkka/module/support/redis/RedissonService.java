@@ -7,7 +7,6 @@ import org.redisson.api.RBucket;
 import org.redisson.api.RIdGenerator;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -24,7 +23,6 @@ import java.util.function.Supplier;
 @Service
 public class RedissonService {
 
-    @Autowired
     private final RedissonClient redissonClient;
 
     public RedissonService(RedissonClient redissonClient) {

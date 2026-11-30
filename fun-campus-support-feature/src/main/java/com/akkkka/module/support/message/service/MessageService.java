@@ -1,6 +1,10 @@
 package com.akkkka.module.support.message.service;
 
-import com.akkkka.module.support.message.domain.*;
+import com.akkkka.module.support.message.domain.MessageEntity;
+import com.akkkka.module.support.message.domain.MessageQueryForm;
+import com.akkkka.module.support.message.domain.MessageSendForm;
+import com.akkkka.module.support.message.domain.MessageTemplateSendForm;
+import com.akkkka.module.support.message.domain.MessageVO;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;

@@ -204,13 +204,4 @@ public class SmartDataMaskingUtil {
         fieldMap.put(tClass, fieldList);
         return fieldList;
     }
-
-    public static void main(String[] args) {
-        System.out.println(dataMasking("a", null));
-        System.out.println(dataMasking("ab", null));
-        System.out.println(dataMasking("abc", null));
-        System.out.println(dataMasking("abcd", null));
-        System.out.println(dataMasking("abcde", null));
-    }
-
 }

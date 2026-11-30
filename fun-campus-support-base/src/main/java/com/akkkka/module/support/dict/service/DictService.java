@@ -1,6 +1,10 @@
 package com.akkkka.module.support.dict.service;
 
-import com.akkkka.module.support.dict.domain.form.*;
+import com.akkkka.module.support.dict.domain.form.DictAddForm;
+import com.akkkka.module.support.dict.domain.form.DictDataAddForm;
+import com.akkkka.module.support.dict.domain.form.DictDataUpdateForm;
+import com.akkkka.module.support.dict.domain.form.DictQueryForm;
+import com.akkkka.module.support.dict.domain.form.DictUpdateForm;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.Resource;
 import com.akkkka.common.domain.PageResult;

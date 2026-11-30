@@ -16,7 +16,8 @@ import com.akkkka.module.support.redis.RedisService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Image;
 import java.util.Objects;
 
 /**

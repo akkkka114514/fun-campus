@@ -2,7 +2,7 @@ package com.akkkka.module.support.job.repository;
 
 import com.akkkka.module.support.job.repository.domain.SmartJobEntity;
 import com.akkkka.module.support.job.repository.domain.SmartJobLogEntity;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,10 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SmartJobRepository {
 
-    @Autowired
+    @Resource
     private SmartJobDao jobDao;
 
-    @Autowired
+    @Resource
     private SmartJobLogDao jobLogDao;
 
     public SmartJobDao getJobDao() {

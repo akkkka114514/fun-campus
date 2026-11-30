@@ -1,6 +1,11 @@
 package com.akkkka.module.support.codegenerator.domain.form;
 
-import com.akkkka.module.support.codegenerator.domain.model.*;
+import com.akkkka.module.support.codegenerator.domain.model.CodeBasic;
+import com.akkkka.module.support.codegenerator.domain.model.CodeDelete;
+import com.akkkka.module.support.codegenerator.domain.model.CodeField;
+import com.akkkka.module.support.codegenerator.domain.model.CodeInsertAndUpdate;
+import com.akkkka.module.support.codegenerator.domain.model.CodeQueryField;
+import com.akkkka.module.support.codegenerator.domain.model.CodeTableField;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

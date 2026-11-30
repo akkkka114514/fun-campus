@@ -18,6 +18,7 @@ import com.akkkka.module.support.operatelog.OperateLogDao;
 import com.akkkka.module.support.operatelog.annotation.OperateLog;
 import com.akkkka.module.support.operatelog.domain.OperateLogEntity;
 import org.aspectj.lang.JoinPoint;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.aspectj.lang.Signature;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.AfterThrowing;
@@ -33,8 +34,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.ModelAndView;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -262,11 +261,7 @@ public abstract class OperateLogAspect {
 
 
     private String getExceptionString(Throwable e) {
-        StringWriter sw = new StringWriter();
-        try (PrintWriter pw = new PrintWriter(sw);) {
-            e.printStackTrace(pw);
-        }
-        return sw.toString();
+        return ExceptionUtils.getStackTrace(e);
     }
 
     /**

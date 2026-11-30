@@ -2,6 +2,7 @@ package com.akkkka.module.support.job.constant;
 
 import com.akkkka.common.domain.ResponseDTO;
 import com.akkkka.module.support.job.core.SmartJob;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.support.CronExpression;
 
 import java.lang.management.ManagementFactory;
@@ -17,6 +18,7 @@ import java.util.List;
  * @author huke
  * @date 2024/6/18 20:00
  */
+@Slf4j
 public class SmartJobUtil {
 
     private SmartJobUtil() {
@@ -55,7 +57,7 @@ public class SmartJobUtil {
      * @param info
      */
     public static void printInfo(String info) {
-        System.out.printf("\033[32;1m %s \033[0m", info);
+        log.info("{}", info);
     }
 
     /**
@@ -191,20 +193,5 @@ public class SmartJobUtil {
             return ResponseDTO.userErrorParam("没有在代码中发现执行类：" + className);
         }
         return ResponseDTO.ok();
-    }
-
-
-    public static void main(String[] args) {
-        LocalDateTime startTime = LocalDateTime.now();
-        List<LocalDateTime> timeList = SmartJobUtil.queryNextTime("5 * * * * *", startTime, 3);
-        System.out.println(timeList);
-
-        timeList = SmartJobUtil.queryNextTime(10, startTime, 3);
-        System.out.println(timeList);
-
-        System.out.println("project path ->" + getProgramPath());
-        System.out.println("project process id ->" + getProcessId());
-        ResponseDTO<String> res = checkJobClass("sample.job.support.module.com.akkkka.SmartJobSample1");
-        System.out.println(res.getMsg());
     }
 }

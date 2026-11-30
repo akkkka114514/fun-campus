@@ -3,6 +3,7 @@ package com.akkkka.admin.module.system.message;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import com.akkkka.admin.constant.AdminSwaggerTagConst;
 import com.akkkka.admin.module.system.message.domain.MessageReceiverQueryForm;
@@ -16,8 +17,12 @@ import com.akkkka.module.support.message.domain.MessageQueryForm;
 import com.akkkka.module.support.message.domain.MessageSendForm;
 import com.akkkka.module.support.message.domain.MessageVO;
 import com.akkkka.module.support.message.service.MessageService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 
 /**
@@ -31,13 +36,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("backend")
 public class AdminMessageController {
 
-    @Autowired
+    @Resource
     private MessageService messageService;
 
-    @Autowired
+    @Resource
     private MessageSelfService messageSelfService;
 
-    @Autowired
+    @Resource
     private MessageReceiverService messageReceiverService;
 
     @Operation(summary = "通知消息-分页查询我收到的消息")

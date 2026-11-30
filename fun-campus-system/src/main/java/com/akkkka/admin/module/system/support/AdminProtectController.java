@@ -16,7 +16,11 @@ import com.akkkka.module.support.securityprotect.domain.LoginFailQueryForm;
 import com.akkkka.module.support.securityprotect.domain.LoginFailVO;
 import com.akkkka.module.support.securityprotect.service.Level3ProtectConfigService;
 import com.akkkka.module.support.securityprotect.service.SecurityLoginService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 网络安全

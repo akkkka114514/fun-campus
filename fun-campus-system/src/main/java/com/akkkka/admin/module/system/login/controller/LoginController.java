@@ -18,7 +18,11 @@ import com.akkkka.common.domain.ResponseDTO;
 import com.akkkka.common.util.SmartRequestUtil;
 import com.akkkka.module.support.captcha.domain.CaptchaVO;
 import com.akkkka.module.support.securityprotect.service.Level3ProtectConfigService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 后台用户登录

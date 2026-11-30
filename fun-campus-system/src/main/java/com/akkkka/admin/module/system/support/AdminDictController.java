@@ -1,7 +1,11 @@
 package com.akkkka.admin.module.system.support;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.akkkka.module.support.dict.domain.form.*;
+import com.akkkka.module.support.dict.domain.form.DictAddForm;
+import com.akkkka.module.support.dict.domain.form.DictDataAddForm;
+import com.akkkka.module.support.dict.domain.form.DictDataUpdateForm;
+import com.akkkka.module.support.dict.domain.form.DictQueryForm;
+import com.akkkka.module.support.dict.domain.form.DictUpdateForm;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -14,7 +18,12 @@ import com.akkkka.constant.SwaggerTagConst;
 import com.akkkka.module.support.dict.domain.vo.DictDataVO;
 import com.akkkka.module.support.dict.domain.vo.DictVO;
 import com.akkkka.module.support.dict.service.DictService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

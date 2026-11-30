@@ -12,7 +12,11 @@ import com.akkkka.module.support.codegenerator.domain.model.CodeQueryField;
 import com.akkkka.module.support.codegenerator.domain.model.CodeTableField;
 import com.akkkka.module.support.codegenerator.service.variable.CodeGenerateBaseVariableService;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 /**
  * @Author 1024创新实验室-主任:卓大

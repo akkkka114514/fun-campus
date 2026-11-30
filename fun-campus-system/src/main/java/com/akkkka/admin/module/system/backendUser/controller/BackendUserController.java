@@ -1,7 +1,11 @@
 package com.akkkka.admin.module.system.backendUser.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.akkkka.admin.module.system.backendUser.domain.form.*;
+import com.akkkka.admin.module.system.backendUser.domain.form.BackendUserAddForm;
+import com.akkkka.admin.module.system.backendUser.domain.form.BackendUserQueryForm;
+import com.akkkka.admin.module.system.backendUser.domain.form.BackendUserUpdateCenterForm;
+import com.akkkka.admin.module.system.backendUser.domain.form.BackendUserUpdateForm;
+import com.akkkka.admin.module.system.backendUser.domain.form.BackendUserUpdatePasswordForm;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -14,7 +18,13 @@ import com.akkkka.common.domain.ResponseDTO;
 import com.akkkka.common.util.SmartRequestUtil;
 import com.akkkka.module.support.apiencrypt.annotation.ApiDecrypt;
 import com.akkkka.module.support.securityprotect.service.Level3ProtectConfigService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

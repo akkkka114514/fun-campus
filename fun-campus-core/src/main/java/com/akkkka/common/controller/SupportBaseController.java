@@ -2,6 +2,7 @@ package com.akkkka.common.controller;
 
 import com.akkkka.constant.SwaggerTagConst;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 
 /**
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * @Email lab1024@163.com
  * @Copyright <a href="https://1024lab.net">1024创新实验室</a>
  */
+@RestController
 @RequestMapping(SwaggerTagConst.Support.URL_PREFIX)
 public class SupportBaseController {
 }

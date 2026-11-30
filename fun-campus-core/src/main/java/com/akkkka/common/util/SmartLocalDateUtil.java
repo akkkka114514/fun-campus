@@ -1,6 +1,12 @@
 package com.akkkka.common.util;
 
-import java.time.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -114,11 +120,4 @@ public class SmartLocalDateUtil {
         LocalDateTime now = LocalDateTime.now();
         return Duration.between(now, now.plusDays(1L).with(LocalTime.MIN)).get(unit);
     }
-
-    public static void main(String[] args) {
-        System.out.println(SmartLocalDateUtil.format(LocalDateTime.now(), SmartDateFormatterEnum.YMD_HMS));
-        System.out.println(SmartLocalDateUtil.format(LocalDateTime.now(), SmartDateFormatterEnum.YMD_HM));
-        System.out.println(SmartLocalDateUtil.parse("2021-10-15 10:10:00", SmartDateFormatterEnum.YMD_HMS));
-    }
-
 }

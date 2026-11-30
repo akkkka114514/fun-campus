@@ -33,8 +33,18 @@ import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.co
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.converter.ActivityScheduleAddFormConverter;
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.entity.ActivityEntity;
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.entity.ActivityScheduleEntity;
-import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.*;
-import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.*;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.ActivityScheduleUpdateForm;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.ActivityUpdateForm;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.ActivityWithScheduleAddForm;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.ActivityWithScheduleQueryForm;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.form.ActivityWithScheduleUpdateForm;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityCalendarVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityDetailVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityPhaseCountdownVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityScheduleVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.ActivityWithScheduleVO;
+import com.akkkka.admin.module.business.funcampus.activityWithSchedule.domain.vo.EnrollerVO;
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.manager.ActivityManager;
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.manager.ActivityScheduleManager;
 import com.akkkka.admin.module.business.funcampus.activityWithSchedule.manager.ActivityStatusCacheManager;
@@ -68,7 +78,9 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * 活动和时间表 组合服务

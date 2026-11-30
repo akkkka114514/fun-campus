@@ -1,6 +1,11 @@
 package com.akkkka.module.support.codegenerator.service;
 
-import com.akkkka.module.support.codegenerator.domain.model.*;
+import com.akkkka.module.support.codegenerator.domain.model.CodeBasic;
+import com.akkkka.module.support.codegenerator.domain.model.CodeDelete;
+import com.akkkka.module.support.codegenerator.domain.model.CodeField;
+import com.akkkka.module.support.codegenerator.domain.model.CodeInsertAndUpdate;
+import com.akkkka.module.support.codegenerator.domain.model.CodeQueryField;
+import com.akkkka.module.support.codegenerator.domain.model.CodeTableField;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;

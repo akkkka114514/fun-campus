@@ -3,7 +3,8 @@ package com.akkkka.module.support.codegenerator.service.variable.front;
 import com.akkkka.module.support.codegenerator.domain.form.CodeGeneratorConfigForm;
 import com.akkkka.module.support.codegenerator.service.variable.CodeGenerateBaseVariableService;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @Author 1024创新实验室-主任:卓大

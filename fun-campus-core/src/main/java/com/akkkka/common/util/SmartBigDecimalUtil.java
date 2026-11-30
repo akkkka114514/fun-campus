@@ -239,9 +239,4 @@ public class SmartBigDecimalUtil {
     public static BigDecimal min(BigDecimal num1, BigDecimal num2) {
         return num1.compareTo(num2) < 0 ? num1 : num2;
     }
-
-    public static void main(String[] args) {
-        System.out.println(percent(new BigDecimal("3"), new BigDecimal("11"), 2));
-        System.out.println(percent(new BigDecimal("8"), new BigDecimal("11"), 2));
-    }
 }

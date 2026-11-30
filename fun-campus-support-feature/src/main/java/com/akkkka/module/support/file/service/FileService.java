@@ -22,7 +22,7 @@ import com.akkkka.module.support.file.domain.vo.FileVO;
 import com.akkkka.module.support.securityprotect.service.SecurityFileService;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -53,10 +53,10 @@ public class FileService {
     private IFileStorageService fileStorageService;
 
     /**
-     * 云存储实现：仅 file.storage.mode=cloud 时存在该 bean（local 模式下为 null）
+     * 云存储实现：仅 file.storage.mode=cloud 时存在该 bean（local 模式下 getIfAvailable 返回 null）
      */
-    @Autowired(required = false)
-    private FileStorageCloudServiceImpl fileStorageCloudServiceImpl;
+    @Resource
+    private ObjectProvider<FileStorageCloudServiceImpl> fileStorageCloudServiceImplProvider;
 
     @Resource
     private FileDao fileDao;
@@ -226,23 +226,25 @@ public class FileService {
             return ResponseDTO.userErrorParam("原始文件名不能为空");
         }
 
+        FileStorageCloudServiceImpl cloudStorage = fileStorageCloudServiceImplProvider.getIfAvailable();
         // local 存储模式无云服务，不支持预签名上传
-        if (fileStorageCloudServiceImpl == null) {
+        if (cloudStorage == null) {
             return ResponseDTO.userErrorParam("当前文件存储模式不支持预签名上传");
         }
         // 调用底层存储服务生成预签名上传 URL
-        return fileStorageCloudServiceImpl.generatePresignedUploadUrl(originalFileName, folderTypeEnum.getFolder());
+        return cloudStorage.generatePresignedUploadUrl(originalFileName, folderTypeEnum.getFolder());
     }
 
     /**
      * 校验 fileKey 在存储侧真实存在（且未超过大小上限）
      */
     public void validateFileKey(String fileKey) {
+        FileStorageCloudServiceImpl cloudStorage = fileStorageCloudServiceImplProvider.getIfAvailable();
         // local 存储模式无云服务，跳过云侧文件归属校验
-        if (fileStorageCloudServiceImpl == null) {
+        if (cloudStorage == null) {
             return;
         }
-        fileStorageCloudServiceImpl.validateFileKey(fileKey);
+        cloudStorage.validateFileKey(fileKey);
     }
 
 }

@@ -7,7 +7,12 @@ import com.akkkka.common.enumeration.SystemEnvironmentEnum;
 import com.akkkka.common.util.SmartStringUtil;
 import com.akkkka.constant.RedisKeyConst;
 import org.slf4j.Logger;
-import org.springframework.data.redis.core.*;
+import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.ListOperations;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.SetOperations;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 

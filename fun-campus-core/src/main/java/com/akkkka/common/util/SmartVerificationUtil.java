@@ -1,7 +1,5 @@
 package com.akkkka.common.util;
 
-import java.util.regex.Pattern;
-
 /**
  * 验证工具类
  *
@@ -89,10 +87,4 @@ public class SmartVerificationUtil {
      * 小数
      */
     public static final String DOUBLE = "^-?[1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*$";
-
-
-    public static void main(String[] args) {
-        boolean matches = Pattern.matches(INTEGER, "1");
-        System.out.println(matches);
-    }
 }

@@ -2,8 +2,17 @@ package com.akkkka.admin.module.system.notice.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.extra.servlet.JakartaServletUtil;
-import com.akkkka.admin.module.system.notice.domain.form.*;
-import com.akkkka.admin.module.system.notice.domain.vo.*;
+import com.akkkka.admin.module.system.notice.domain.form.NoticeAddForm;
+import com.akkkka.admin.module.system.notice.domain.form.NoticeBackendUserQueryForm;
+import com.akkkka.admin.module.system.notice.domain.form.NoticeQueryForm;
+import com.akkkka.admin.module.system.notice.domain.form.NoticeUpdateForm;
+import com.akkkka.admin.module.system.notice.domain.form.NoticeViewRecordQueryForm;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeBackendUserVO;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeDetailVO;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeTypeVO;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeUpdateFormVO;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeVO;
+import com.akkkka.admin.module.system.notice.domain.vo.NoticeViewRecordVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -18,7 +27,12 @@ import com.akkkka.common.domain.ResponseDTO;
 import com.akkkka.common.util.SmartRequestUtil;
 import com.akkkka.module.support.operatelog.annotation.OperateLog;
 import com.akkkka.module.support.repeatsubmit.annoation.RepeatSubmit;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

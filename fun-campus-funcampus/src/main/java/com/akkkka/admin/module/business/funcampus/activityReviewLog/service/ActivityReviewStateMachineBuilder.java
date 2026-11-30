@@ -13,12 +13,14 @@ import com.alibaba.cola.statemachine.builder.StateMachineBuilder;
 import com.alibaba.cola.statemachine.builder.StateMachineBuilderFactory;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * author:akkkka114514
  * create at 2026-04-15 20:03
  */
 @Component
+@Slf4j
 @AllArgsConstructor
 public class ActivityReviewStateMachineBuilder {
     private ActivityWithScheduleService activityWithScheduleService;
@@ -93,7 +95,7 @@ public class ActivityReviewStateMachineBuilder {
     // 动作：执行提交逻辑（如保存、记录日志等）
     private static Action<ActivityReviewStage, ActivityReviewEvent, ActivityReviewStateMachineContext> doSubmit() {
         return (from, to, event, ctx) -> {
-            System.out.println("执行提交动作");
+            log.info("执行提交动作");
             // 可调用 service 更新状态、记录操作人等
         };
     }
@@ -101,7 +103,7 @@ public class ActivityReviewStateMachineBuilder {
     // 通用日志动作
     private static Action<ActivityReviewStage, ActivityReviewEvent, ActivityReviewStateMachineContext> logAction(String msg) {
         return (from, to, event, ctx) -> {
-            System.out.println(msg);
+            log.info("活动审核状态流转 {} -> {}：{}", from, to, msg);
         };
     }
 }

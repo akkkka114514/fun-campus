@@ -6,8 +6,6 @@ import com.akkkka.module.support.reload.core.domain.SmartReloadItem;
 import com.akkkka.module.support.reload.core.domain.SmartReloadObject;
 import com.akkkka.module.support.reload.core.domain.SmartReloadResult;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -107,10 +105,7 @@ public class SmartReloadRunnable implements Runnable {
                 method.invoke(smartReloadObject.getReloadObject(), smartReloadItem.getArgs());
             }
         } catch (Throwable throwable) {
-            StringWriter sw = new StringWriter();
-            PrintWriter pw = new PrintWriter(sw);
-            throwable.printStackTrace(pw);
-
+            log.error("reload 执行失败, tag={}", smartReloadItem.getTag(), throwable);
             result.setResult(false);
             result.setException(throwable.toString());
         }

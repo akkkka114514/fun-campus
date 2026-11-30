@@ -6,7 +6,8 @@ package com.akkkka.admin.module.business.funcampus.util;
  * 严格递增，插入元素不符合会报错
  */
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class StrictlyIncreasingLocalDateTimeList {
     private final List<LocalDateTime> data = new ArrayList<>();

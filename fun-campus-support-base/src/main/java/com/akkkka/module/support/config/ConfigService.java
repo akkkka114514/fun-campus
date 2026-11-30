@@ -1,7 +1,11 @@
 package com.akkkka.module.support.config;
 
 import cn.hutool.core.util.StrUtil;
-import com.akkkka.module.support.config.domain.*;
+import com.akkkka.module.support.config.domain.ConfigAddForm;
+import com.akkkka.module.support.config.domain.ConfigEntity;
+import com.akkkka.module.support.config.domain.ConfigQueryForm;
+import com.akkkka.module.support.config.domain.ConfigUpdateForm;
+import com.akkkka.module.support.config.domain.ConfigVO;
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.PostConstruct;

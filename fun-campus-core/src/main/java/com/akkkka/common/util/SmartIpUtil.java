@@ -116,7 +116,7 @@ public class SmartIpUtil {
                 }
             }
         } catch (SocketException e) {
-            e.printStackTrace();
+            log.error("获取本机ip失败", e);
         }
         return ipList;
     }

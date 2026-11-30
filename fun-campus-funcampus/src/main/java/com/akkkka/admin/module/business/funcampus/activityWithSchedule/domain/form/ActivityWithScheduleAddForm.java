@@ -4,7 +4,7 @@ import com.akkkka.admin.module.business.funcampus.activityReviewLog.domain.form.
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Min;
 import jdk.jfr.BooleanFlag;
 import lombok.Data;
 import lombok.ToString;

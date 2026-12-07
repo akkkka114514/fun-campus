@@ -15,7 +15,9 @@ permissions:
 env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
   HEAD_SHA: ${{ github.sha }}
-  MYSQL_ROOT_PASSWORD: Qw020829@qazwsx
+  # CI 专用数据库口令：优先取仓库 secret；未配置时退回仅用于 CI 的固定值。
+  # 严禁与本机/线上口令一致（ADR-0007、AGENTS.md 第 6 节）。轮换时只需改 secret。
+  MYSQL_ROOT_PASSWORD: ${{ secrets.CI_MYSQL_PASSWORD || 'ci-only-local-mysql' }}
 
 jobs:
   governance:
@@ -89,11 +91,11 @@ jobs:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: Qw020829@qazwsx
+          MYSQL_ROOT_PASSWORD: ${{ secrets.CI_MYSQL_PASSWORD || 'ci-only-local-mysql' }}
           MYSQL_DATABASE: fc_portal
         ports: ['3306:3306']
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pQw020829@qazwsx"
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -p${{ secrets.CI_MYSQL_PASSWORD || 'ci-only-local-mysql' }}"
           --health-interval 10s --health-timeout 5s --health-retries 20
       redis:
         image: redis:7
@@ -102,6 +104,9 @@ jobs:
           --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      # 数据源配置里写死的是开发库口令，这里用环境变量覆盖（Spring 环境变量优先级高于 yaml）
+      - name: point datasource at the CI database
+        run: echo "SPRING_DATASOURCE_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

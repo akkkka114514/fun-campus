@@ -118,6 +118,11 @@ jobs:
         run: |
           mysql -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS fc_portal DEFAULT CHARSET utf8mb4;"
           mysql -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" fc_portal < sql_script/mysql/fun-campus-merged.sql
+          # 基线之后按编号顺序应用增量迁移，与真实环境的演进方式保持一致
+          for f in $(ls sql_script/mysql/migrations/*.sql 2>/dev/null | sort); do
+            echo "applying migration: $f"
+            mysql -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" fc_portal < "$f"
+          done
       - name: test
         run: mvn -B -ntp test
 

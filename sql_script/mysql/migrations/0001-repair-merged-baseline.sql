@@ -1,0 +1,18 @@
+-- migration: 0001-repair-merged-baseline
+-- author: DSH (lead)
+-- date: 2026-12-07
+--
+-- 背景：fun-campus-merged.sql 是初始化基线，其中有两段「拼装残留」的 ALTER，
+--       建表语句本身已是终态，后置 ALTER 因此必然失败，导致任何全新库无法初始化
+--       （CI 的 backend job 即卡在此处）：
+--         1) activity_enrollment：建表已含 sign_out_status 与 deleted_flag，
+--            后置的 `CHANGE COLUMN deleted -> deleted_flag` 报 1054 Unknown column 'deleted'。
+--         2) activity_order：建表已含 payee_account_no / payee_name，
+--            后置的 `ADD COLUMN payee_account_no` 报 1060 Duplicate column name。
+--       修复方式：从基线脚本中删除这两段 ALTER（不是 schema 变更，只是让脚本自洽）。
+--
+-- 本迁移对已存在的库是**空操作**：列都已存在，且上述 ALTER 只在首次初始化执行。
+-- 在此留档以满足「改 merged 脚本必须附迁移文件」的门禁（ADR-0005）。
+--
+-- rollback: 无需回滚 —— 未执行任何 DDL，仅记录基线修复。
+SELECT 1;

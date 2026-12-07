@@ -2603,7 +2603,6 @@ CREATE TABLE `credit_application` (
   INDEX `idx_review_user_id`(`review_user_id` ASC) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '学分认定申请' ROW_FORMAT = Dynamic;
 
-
 -- =====================================================================
 -- 二、修改现有表（实体类新增了字段）
 -- =====================================================================
@@ -2634,13 +2633,6 @@ ALTER TABLE `activity_schedule`
   ADD COLUMN `signout_end_time` timestamp NULL DEFAULT NULL COMMENT '签退结束时间' AFTER `signout_start_time`;
 
 -- ----------------------------
--- 3. activity_enrollment 表：新增签退状态，重命名 deleted -> deleted_flag
--- ----------------------------
-ALTER TABLE `activity_enrollment`
-  ADD COLUMN `sign_out_status` bit(1) NULL DEFAULT b'0' COMMENT '是否已签退' AFTER `sign_in_status`,
-  CHANGE COLUMN `deleted` `deleted_flag` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否已删除';
-
--- ----------------------------
 -- 4. portal_user 表：新增学校id/学院id/学分/信誉分等字段，去掉 school_name/college_name
 -- ----------------------------
 ALTER TABLE `portal_user`
@@ -2669,7 +2661,6 @@ ALTER TABLE `backend_user`
 -- ----------------------------
 ALTER TABLE `portal_user`
   ADD COLUMN `nickname` varchar(50) NULL DEFAULT NULL COMMENT '昵称' AFTER `username`;
-
 
 -- =====================================================================
 -- 三、插入测试数据
@@ -3059,15 +3050,6 @@ CREATE TABLE IF NOT EXISTS `payee_account` (
   UNIQUE KEY `uk_owner`(`owner_type`, `owner_id`) USING BTREE,
   UNIQUE KEY `uk_payee_no`(`payee_no`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '收款账户（模拟渠道商户号）' ROW_FORMAT = Dynamic;
-
--- ----------------------------
--- 2. activity_order 新增收款方字段
---    下单时按活动归属（组织→学院→学校）解析收款商户号落单；
---    退款必须按原收款商户原路退回（与真实渠道一致）
--- ----------------------------
-ALTER TABLE `activity_order`
-  ADD COLUMN `payee_account_no` varchar(64) NULL COMMENT '收款商户号（下单时按活动归属解析）' AFTER `amount_fen`,
-  ADD COLUMN `payee_name` varchar(255) NULL COMMENT '收款方名称快照' AFTER `payee_account_no`;
 
 -- ----------------------------
 -- 3. 存量主体开户（覆盖现有付费活动归属：学校/组织/学院各一个）

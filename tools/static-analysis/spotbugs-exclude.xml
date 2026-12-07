@@ -2,12 +2,20 @@
 <!--
   SpotBugs + find-sec-bugs 排除过滤器（profile: static-analysis）
 
-  只排除「生成代码」与「本工具本质上无法理解的东西」，不排除真实缺陷：
-  - Lombok 生成的 builder / getter-setter 内部类；
-  - MapStruct 生成的 *MapperImpl；
-  - 其它 *.generated.* 包。
+  排除两类，其余一律不排除：
 
-  加规则的判断标准：这条告警在 3 个以上类里都是误报，且原因是工具看不到注解处理器产物。
+  1) 「生成代码」——工具看不到注解处理器产物：
+     - Lombok 生成的 builder / getter-setter 内部类；
+     - MapStruct 生成的 *MapperImpl；
+     - 其它 *.generated.* 包。
+
+  2) 「既有设计决策」——EI_EXPOSE_REP / EI_EXPOSE_REP2（可变集合的 getter/setter 暴露内部表示）：
+     本仓库的 entity / DTO 普遍是 Lombok POJO，且大量用于 MyBatis-Plus 结果映射，
+     这类告警在 2026-12-07 基线里占 SpotBugs 总量 402/556（72%）。
+     真正修法是全站改用不可变集合或防御性拷贝，属独立治理项，不应让它堵住新代码。
+     如需恢复：删除下面两条 <Match> 后执行 fc static -UpdateBaseline。
+
+  加其它规则的判断标准：这条告警在 3 个以上类里都是误报，且原因是工具看不到注解处理器产物。
   单点误报请用 @SuppressFBWarnings("规则ID") 写在代码上，并注明原因，不要往这里加。
 -->
 <FindBugsFilter
@@ -28,6 +36,14 @@
     <!-- 其它生成代码 -->
     <Match>
         <Class name="~.*\.generated\..*"/>
+    </Match>
+
+    <!-- 既有设计决策：POJO 暴露可变集合（见文件头说明 2） -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
 
 </FindBugsFilter>

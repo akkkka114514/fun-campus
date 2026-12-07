@@ -56,9 +56,10 @@ jobs:
   static-analysis:
     name: static-analysis (spotbugs + find-sec-bugs / pmd + p3c)
     runs-on: ubuntu-latest
-    # ADR-0008 L2：只报告不阻塞。存量基线见 config/static-analysis-baseline.json；
-    # 某个模块清零后执行 `scripts/fc.ps1 static -UpdateBaseline` 收缩基线，再考虑改成阻塞。
-    continue-on-error: true
+    # ADR-0008 L2：阻塞「新增」违规 —— 存量已进 config/static-analysis-baseline.json，
+    # ratchet 只比较增量，所以老代码不会红，新代码引入的问题必须修。
+    # 纯风格规则已从 tools/static-analysis/pmd-ruleset.xml 剔除。
+    # 遇到误报请在该 ruleset 或 spotbugs-exclude.xml 里显式豁免并提交，不要关掉本 job。
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

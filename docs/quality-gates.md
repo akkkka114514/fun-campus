@@ -39,7 +39,7 @@ scripts\fc.ps1 static -UpdateBaseline   # 冻结/收缩存量基线（改完必�
 | `backend` | 初始化空库后 `mvn -B test`（MySQL/Redis service 容器） | 单测 + 集成测试 + `ApiContractSnapshotTest` 契约一致性 |
 | `frontend` | `npm ci && npm run lint && npm run build:prod` | 管理端质量门禁 |
 | `student-app` | `npm ci && npm run build:h5` | 学生端至少保证可构建 |
-| `static-analysis` | `mvn -Pstatic-analysis process-classes` + `report.mjs` + `static-analysis.mjs` | **只报告**（`continue-on-error`）：SpotBugs+find-sec-bugs / PMD+p3c，产物归档；存量按 baseline ratchet |
+| `static-analysis` | `mvn -Pstatic-analysis process-classes` + `report.mjs` + `static-analysis.mjs` | **阻塞新增**：SpotBugs+find-sec-bugs / PMD+p3c；存量进基线，ratchet 只拦增量；产物归档 |
 
 CI 必须 **阻塞合并**，且全流程目标 < 5 分钟；慢下来的门禁会被绕过，等于没有。
 
@@ -52,7 +52,8 @@ CI 必须 **阻塞合并**，且全流程目标 < 5 分钟；慢下来的门禁�
 - 规则：**新文件零违规；老文件不能新增违规**。清理完一个文件后执行
   `node tools/checks/all.mjs --only=java --update-legacy` 收缩清单，清单只会越来越小。
 - 管理端 Prettier 同理：全量格式检查目前不阻塞，只检查改动文件（`npm run format:check`）。
-- `config/static-analysis-baseline.json`：静态分析存量基线（按 `文件|规则` / `类|类型` 计数）。新问题会让 `fc static` 失败，澄清后执行 `fc static -UpdateBaseline` 收缩并提交。
+- `config/static-analysis-baseline.json`：静态分析存量基线（按 `文件|规则` / `类|类型` 计数）。新问题会让 `fc static` 与 CI 的 `static-analysis` job **失败并阻塞合并**，澄清后执行 `fc static -UpdateBaseline` 收缩并提交。
+  纯风格规则已从 `tools/static-analysis/pmd-ruleset.xml` 剔除（javadoc 强制、全小写包名、@author、枚举注释、集合初始容量）；`EI_EXPOSE_REP*` 在 `spotbugs-exclude.xml` 中豁免（POJO 暴露可变集合属既有设计）。误报请走这两处的显式豁免，不要关掉 job。
   **基线必须在 LF 行尾环境生成**（PMD 的 `RemoveCommentedCodeRule` 对 CRLF 敏感，Windows 本地会比 CI 少报，基线偏低会让 CI 的 ratchet 失败）；
   推荐在干净克隆里生成，注意 `maven-pmd-plugin` 的 `analysisCache` 已关闭以保证可复现。
 

@@ -1,32 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  PMD 规则集：阿里巴巴 Java 开发手册（p3c-pmd）全套 + 少量 PMD 原生补充。
+  PMD 规则集：以阿里巴巴 Java 开发手册（p3c-pmd）为主，补少量 PMD 原生规则。
+  p3c-pmd 2.1.1 的 10 个 ruleset 全部引入，只按下列清单做定点 <exclude>。
 
-  p3c-pmd 2.1.1 的 10 个 ruleset 全部引入，不做删减：
-    注释 / 并发 / 常量 / 异常 / 流程控制 / 命名 / OOP / ORM / 集合 / 其它
-  版本锁定见根 pom 的 pmdVersion 与 p3c-pmd.version 属性。
+  设计取舍（见 ADR-0008）：只保留「能指向真实缺陷或维护性风险」的规则。
+  纯风格规则在存量里有 907 条（占 PMD 总量 82%），会淹没信号，
+  并让 ratchet 阻塞无法落地 —— 新代码会不断被它们绊住，最后必然被绕过。
+
+  剔除清单（条数取自 2026-12-07 基线）：
+    - AbstractMethodOrInterfaceMethodMustUseJavadocRule   401  接口/抽象方法强制 javadoc
+    - PackageNamingRule                                   299  要求全小写包名；本仓库
+        camelCase 包段（activityAttachment 等）是既有结构，改名成本极高，另议
+    - ClassMustHaveAuthorRule                              83  强制 @author
+    - CommentsMustBeJavadocFormatRule                       55  注释格式必须是 javadoc
+    - EnumConstantsMustHaveCommentRule                      36  枚举常量强制注释
+    - CollectionInitShouldAssignCapacityRule                33  集合初始容量（性能微优化）
+
+  需要恢复某条规则时：删除对应 <exclude>，再执行 fc static -UpdateBaseline 重建基线。
 -->
 <ruleset name="fun-campus-p3c"
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
 
-    <description>阿里巴巴 Java 开发手册（p3c）+ PMD 原生补充规则</description>
+    <description>阿里巴巴 Java 开发手册（p3c）+ PMD 原生补充；已剔除纯风格规则</description>
 
-    <!-- ===== 阿里巴巴 p3c 规则集 ===== -->
-    <rule ref="rulesets/java/ali-comment.xml"/>
+    <rule ref="rulesets/java/ali-comment.xml">
+        <exclude name="AbstractMethodOrInterfaceMethodMustUseJavadocRule"/>
+        <exclude name="CommentsMustBeJavadocFormatRule"/>
+        <exclude name="ClassMustHaveAuthorRule"/>
+        <exclude name="EnumConstantsMustHaveCommentRule"/>
+    </rule>
     <rule ref="rulesets/java/ali-concurrent.xml"/>
     <rule ref="rulesets/java/ali-constant.xml"/>
     <rule ref="rulesets/java/ali-exception.xml"/>
     <rule ref="rulesets/java/ali-flowcontrol.xml"/>
-    <rule ref="rulesets/java/ali-naming.xml"/>
+    <rule ref="rulesets/java/ali-naming.xml">
+        <exclude name="PackageNamingRule"/>
+    </rule>
     <rule ref="rulesets/java/ali-oop.xml"/>
     <rule ref="rulesets/java/ali-orm.xml"/>
     <rule ref="rulesets/java/ali-other.xml"/>
-    <rule ref="rulesets/java/ali-set.xml"/>
+    <rule ref="rulesets/java/ali-set.xml">
+        <exclude name="CollectionInitShouldAssignCapacityRule"/>
+    </rule>
 
-    <!-- ===== PMD 原生补充：只在 p3c 未覆盖处补 ===== -->
-    <!-- 空 catch / 吞异常已由 ali-exception 覆盖，这里只补 p3c 没有的未使用 import -->
+    <!-- PMD 原生补充：p3c 未覆盖的未使用 import -->
     <rule ref="category/java/bestpractices.xml/UnusedImports"/>
-
 </ruleset>

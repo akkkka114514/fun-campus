@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PMD 规则集：阿里巴巴 Java 开发手册（p3c-pmd）全套 + 少量 PMD 原生补充。
+
+  p3c-pmd 2.1.1 的 10 个 ruleset 全部引入，不做删减：
+    注释 / 并发 / 常量 / 异常 / 流程控制 / 命名 / OOP / ORM / 集合 / 其它
+  版本锁定见根 pom 的 pmdVersion 与 p3c-pmd.version 属性。
+-->
+<ruleset name="fun-campus-p3c"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>阿里巴巴 Java 开发手册（p3c）+ PMD 原生补充规则</description>
+
+    <!-- ===== 阿里巴巴 p3c 规则集 ===== -->
+    <rule ref="rulesets/java/ali-comment.xml"/>
+    <rule ref="rulesets/java/ali-concurrent.xml"/>
+    <rule ref="rulesets/java/ali-constant.xml"/>
+    <rule ref="rulesets/java/ali-exception.xml"/>
+    <rule ref="rulesets/java/ali-flowcontrol.xml"/>
+    <rule ref="rulesets/java/ali-naming.xml"/>
+    <rule ref="rulesets/java/ali-oop.xml"/>
+    <rule ref="rulesets/java/ali-orm.xml"/>
+    <rule ref="rulesets/java/ali-other.xml"/>
+    <rule ref="rulesets/java/ali-set.xml"/>
+
+    <!-- ===== PMD 原生补充：只在 p3c 未覆盖处补 ===== -->
+    <!-- 空 catch / 吞异常已由 ali-exception 覆盖，这里只补 p3c 没有的未使用 import -->
+    <rule ref="category/java/bestpractices.xml/UnusedImports"/>
+
+</ruleset>

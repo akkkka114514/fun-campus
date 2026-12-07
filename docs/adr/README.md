@@ -34,7 +34,7 @@ $env:ADR_SLUG = 'payment-idempotency'; npm run adr:new -- "支付幂等改造"
 | [0005](./20261130-0005-db-migration.md) | 数据库：合并脚本为基线，新增迁移文件 | 已接受 |
 | [0006](./20261130-0006-ai-operable-engineering.md) | 为 AI 代理而工程化：单一入口 / 分层 AGENTS / 机械门禁 | 已接受 |
 | [0007](./20261130-0007-secrets-as-env.md) | 生产配置凭据环境变量化 | 已接受 |
-| [0008](./20261130-0008-semantic-analysis-in-ci.md) | 语义分析下沉 CI，本地门禁保持零依赖 | 提议 |
+| [0008](./20261130-0008-semantic-analysis-in-ci.md) | 语义分析下沉 CI，本地门禁保持零依赖 | 已接受 |
 
 | [0009](./20261130-0009-engineering-toolchain.md) | 工程工具链：Repomix / Mermaid / Structurizr / log4brains / adr-tools / Spec Kit | 已接受 |
 

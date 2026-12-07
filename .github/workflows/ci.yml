@@ -49,6 +49,39 @@ jobs:
           echo "$changed" | grep -qE 'sql_script/mysql/migrations/[0-9]{4}-.*\.sql' \
             || { echo "::error::fun-campus-merged.sql is frozen; add a migration file under sql_script/mysql/migrations/"; exit 1; }
 
+  static-analysis:
+    name: static-analysis (spotbugs + find-sec-bugs / pmd + p3c)
+    runs-on: ubuntu-latest
+    # ADR-0008 L2：只报告不阻塞。存量基线见 config/static-analysis-baseline.json；
+    # 某个模块清零后执行 `scripts/fc.ps1 static -UpdateBaseline` 收缩基线，再考虑改成阻塞。
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: analyze (profile static-analysis, report only)
+        run: mvn -B -ntp -Pstatic-analysis process-classes
+      - name: summary (per-module counts + markdown report)
+        if: always()
+        run: node tools/static-analysis/report.mjs
+      - name: ratchet vs baseline (no new findings allowed)
+        if: always()
+        run: node tools/checks/static-analysis.mjs
+      - name: upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-reports
+          path: |
+            **/target/pmd.xml
+            **/target/spotbugsXml.xml
+            **/spotbugs.sarif.json
+            tmp/static-analysis/report.md
+          if-no-files-found: ignore
+
   backend:
     name: backend (mvn test)
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
 
 ## 状态
 
-提议（2026-11-30）。落地前需完成 P0 验证（见「决策」）。
+已接受（2026-12-07 起实施 L2）。L1（Error Prone + NullAway）待单模块验证；SARIF 上传 code scanning 待首次 CI 运行确认。
 
 ## 背景
 
@@ -107,6 +107,25 @@ Error Prone + NullAway，挂在 `maven-compiler-plugin` 的 `compilerArgs`，**�
 
 优先级：CodeRabbit（公开仓库免费、零维护）> 自建 Qodo PR-Agent（可复用现有
 `FUN_CAMPUS_AI_CHAT_API_KEY` 走 OpenAI 兼容协议）。只评论、不阻塞。
+
+### 实施记录（2026-12-07）
+
+已落地 **L2**（只报告，不阻塞）：
+
+- `pom.xml` 新增 opt-in profile `static-analysis`：SpotBugs 4.8.6.6 + find-sec-bugs 1.13.0、
+  PMD 3.21.2（PMD 6.55）+ p3c-pmd 2.1.1，绑定 `process-classes`；
+  开关 `static-analysis.failOnViolation`（默认 `false`）决定是否阻塞。
+- 配置集中在 `tools/static-analysis/`：`spotbugs-exclude.xml`、`pmd-ruleset.xml`、`report.mjs`。
+- 入口 `scripts\fc.ps1 static [-UpdateBaseline]`；ratchet 基线 `config/static-analysis-baseline.json`，
+  比对逻辑 `tools/checks/static-analysis.mjs`（**不在 `fc check` 内**，保持门禁离线秒级）。
+- CI 新增 `static-analysis` job（`continue-on-error`，产物归档：两份 XML + SARIF + Markdown 报告）。
+
+尚未做：
+
+- **L1**：Error Prone + NullAway（需先验证与 Lombok 1.18.46 的冲突）；
+- **SARIF 上传 code scanning**：SpotBugs 已产出 `spotbugs.sarif.json`，但多模块目录如何喂给
+  `upload-sarif` 需要一次真实 CI 运行确认，故本版先归档产物、不开 code scanning；
+- **L3**：CodeRabbit / Qodo PR-Agent。
 
 ### 不做
 

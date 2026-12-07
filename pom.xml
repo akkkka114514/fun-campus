@@ -65,6 +65,14 @@
         <cola.version>4.0.1</cola.version>
         <sensitive-word.version>0.29.4</sensitive-word.version>
         <spring-ai.version>1.1.8</spring-ai.version>
+        <!-- 静态分析（profile: static-analysis） -->
+        <spotbugs.plugin.version>4.8.6.6</spotbugs.plugin.version>
+        <findsecbugs.version>1.13.0</findsecbugs.version>
+        <!-- PMD 6.55 才能与阿里 p3c-pmd 2.1.1 的规则兼容；不要升到 maven-pmd-plugin 3.22+（PMD 7） -->
+        <pmd.plugin.version>3.21.2</pmd.plugin.version>
+        <p3c-pmd.version>2.1.1</p3c-pmd.version>
+        <!-- true 时静态分析阻塞构建；默认 false 只出报告（见 ADR-0008） -->
+        <static-analysis.failOnViolation>false</static-analysis.failOnViolation>
     </properties>
 
     <dependencyManagement>
@@ -470,6 +478,81 @@
                 <profiles.active>prod</profiles.active>
             </properties>
         </profile>
+        <!--
+          静态分析：显式激活（-Pstatic-analysis）才解析这两个插件，
+          避免日常 mvn test/build 依赖它们（离线环境/首次构建更稳）。
+          用法：scripts/fc.ps1 analyze
+        -->
+        <profile>
+            <id>static-analysis</id>
+            <build>
+                <plugins>
+                    <!-- 字节码级缺陷与安全问题：SpotBugs + find-sec-bugs -->
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>${spotbugs.plugin.version}</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <!-- Medium：只统计 priority 1-2；Low 会把端点探测、日志 CRLF 等提示全量带出，噪声过大 -->
+                            <threshold>Medium</threshold>
+                            <failOnError>${static-analysis.failOnViolation}</failOnError>
+                            <xmlOutput>true</xmlOutput>
+                            <sarifOutput>true</sarifOutput>
+                            <sarifOutputFilename>spotbugs.sarif.json</sarifOutputFilename>
+                            <excludeFilterFile>${maven.multiModuleProjectDirectory}/tools/static-analysis/spotbugs-exclude.xml</excludeFilterFile>
+                            <plugins>
+                                <plugin>
+                                    <groupId>com.h3xstream.findsecbugs</groupId>
+                                    <artifactId>findsecbugs-plugin</artifactId>
+                                    <version>${findsecbugs.version}</version>
+                                </plugin>
+                            </plugins>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>spotbugs-check</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- 源码级规范检查：阿里巴巴 Java 开发手册（p3c-pmd）+ PMD 原生补充 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-pmd-plugin</artifactId>
+                        <version>${pmd.plugin.version}</version>
+                        <configuration>
+                            <targetJdk>17</targetJdk>
+                            <includeTests>false</includeTests>
+                            <linkXRef>false</linkXRef>
+                            <printFailingErrors>true</printFailingErrors>
+                            <failOnViolation>${static-analysis.failOnViolation}</failOnViolation>
+                            <rulesets>
+                                <ruleset>${maven.multiModuleProjectDirectory}/tools/static-analysis/pmd-ruleset.xml</ruleset>
+                            </rulesets>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>pmd-check</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.alibaba.p3c</groupId>
+                                <artifactId>p3c-pmd</artifactId>
+                                <version>${p3c-pmd.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </plugin>
+                </plugins>
+            </build>        </profile>
     </profiles>
 
 </project>

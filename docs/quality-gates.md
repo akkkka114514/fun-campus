@@ -24,7 +24,12 @@ scripts\fc.ps1 check -Live        # 额外比对运行中的接口文档
 scripts\fc.ps1 verify             # check + 编译 + 单测
 scripts\fc.ps1 test               # 后端全量测试（需 MySQL/Redis）
 scripts\fc.ps1 api:update         # 重新导出 schemas/openapi.json
+scripts\fc.ps1 static             # 静态分析：SpotBugs+find-sec-bugs / PMD+p3c（opt-in，慢，需联网首次下载插件）
+scripts\fc.ps1 static -UpdateBaseline   # 冻结/收缩存量基线（改完必须提交 config/static-analysis-baseline.json）
 ```
+
+> 静态分析**不属于** `fc check`：它要跑完整编译、首次还要联网拉插件，慢且依赖网络。
+> 门禁表里没有它，`check` 也不会调用它。它由 `fc static` 手动触发、由 CI 的 `static-analysis` job 跑。
 
 ## 3. CI 对应关系
 
@@ -34,6 +39,7 @@ scripts\fc.ps1 api:update         # 重新导出 schemas/openapi.json
 | `backend` | 初始化空库后 `mvn -B test`（MySQL/Redis service 容器） | 单测 + 集成测试 + `ApiContractSnapshotTest` 契约一致性 |
 | `frontend` | `npm ci && npm run lint && npm run build:prod` | 管理端质量门禁 |
 | `student-app` | `npm ci && npm run build:h5` | 学生端至少保证可构建 |
+| `static-analysis` | `mvn -Pstatic-analysis process-classes` + `report.mjs` + `static-analysis.mjs` | **只报告**（`continue-on-error`）：SpotBugs+find-sec-bugs / PMD+p3c，产物归档；存量按 baseline ratchet |
 
 CI 必须 **阻塞合并**，且全流程目标 < 5 分钟；慢下来的门禁会被绕过，等于没有。
 
@@ -46,6 +52,7 @@ CI 必须 **阻塞合并**，且全流程目标 < 5 分钟；慢下来的门禁�
 - 规则：**新文件零违规；老文件不能新增违规**。清理完一个文件后执行
   `node tools/checks/all.mjs --only=java --update-legacy` 收缩清单，清单只会越来越小。
 - 管理端 Prettier 同理：全量格式检查目前不阻塞，只检查改动文件（`npm run format:check`）。
+- `config/static-analysis-baseline.json`：静态分析存量基线（按 `文件|规则` / `类|类型` 计数）。新问题会让 `fc static` 失败，澄清后执行 `fc static -UpdateBaseline` 收缩并提交。
 
 ## 5. 门禁的元规则
 

@@ -85,6 +85,8 @@ scripts\fc.ps1 api:check              # 接口契约与运行中的服务比对
 | `scripts\fc.ps1 build` | 打包 `fun-campus-admin/target/*.jar` | 无 |
 | `scripts\fc.ps1 api:update` | 重新导出 `schemas/openapi.json` | 后端已启动 |
 | `scripts\fc.ps1 api:check` | 只跑契约检查（含 live 比对） | 见上 |
+| `scripts\fc.ps1 static` | 静态分析：SpotBugs+find-sec-bugs / PMD+阿里 p3c（默认只出报告） | 本机 `.m2` 已缓存插件（首次需联网） |
+| `scripts\fc.ps1 static -UpdateBaseline` | 收缩静态分析存量基线并提交 `config/static-analysis-baseline.json` | 见上 |
 | `scripts\fc.ps1 dev:backend` | 启动后端 `:1024` | 已 `build` |
 | `scripts\fc.ps1 dev:backend -SkipBuild` | 直接用已有 jar 启动 | 已有 jar |
 | `scripts\fc.ps1 dev:redis` | 启动本机 Redis（后台任务） | 无 |
@@ -240,6 +242,7 @@ scripts\fc.ps1 api:check             # 5. 契约无漂移（改过接口则先 a
 4. **学生端 H5 构建 `Access is denied`** → 把 `$env:TEMP`/`$env:TMP` 指到工作区内临时目录。
 5. **管理端 `spawn EPERM`** → 前端命令需要 `danger-full-access`。
 6. **AI 模块未配 key** → 正常降级启动，不要为了“跑起来”改配置。
-7. **Maven 下载依赖失败** → 本机 `.m2` 与网络受限，只能用已缓存依赖；不要新增 Maven 插件（见 ADR-0004）。
+7. **Maven 下载依赖失败** → 本机 `.m2` 与网络受限，只能用已缓存依赖；不要把新插件绑进**默认构建**
+   （静态分析走 opt-in profile，见 [ADR-0008](./docs/adr/20261130-0008-semantic-analysis-in-ci.md)）。
 8. **`package` 报 `Unable to rename ...jar`** → 后端正在运行并锁住了 jar；先停掉 `:1024` 上的进程再打包（`fc build` 会提前报错）。
 9. **启动后定时任务每分钟刷「支付渠道不可用：微信」** → 开发库里历史订单的渠道与 `pay.channel=mock` 不匹配，属于预期降级（任务会跳过该单），不影响功能，不要为此改支付代码。

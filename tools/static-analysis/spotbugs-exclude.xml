@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs + find-sec-bugs 排除过滤器（profile: static-analysis）
+
+  只排除「生成代码」与「本工具本质上无法理解的东西」，不排除真实缺陷：
+  - Lombok 生成的 builder / getter-setter 内部类；
+  - MapStruct 生成的 *MapperImpl；
+  - 其它 *.generated.* 包。
+
+  加规则的判断标准：这条告警在 3 个以上类里都是误报，且原因是工具看不到注解处理器产物。
+  单点误报请用 @SuppressFBWarnings("规则ID") 写在代码上，并注明原因，不要往这里加。
+-->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
+
+    <!-- Lombok @Builder 生成的内部类 -->
+    <Match>
+        <Class name="~.*\$\w*Builder"/>
+    </Match>
+
+    <!-- MapStruct 生成的映射实现 -->
+    <Match>
+        <Class name="~.*MapperImpl"/>
+    </Match>
+
+    <!-- 其它生成代码 -->
+    <Match>
+        <Class name="~.*\.generated\..*"/>
+    </Match>
+
+</FindBugsFilter>

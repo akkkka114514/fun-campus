@@ -19,6 +19,7 @@ param(
     [string]$Command = 'help',
     [switch]$Live,
     [switch]$SkipBuild,
+    [switch]$UpdateBaseline,
     [string]$Module,
     [string]$Range
 )
@@ -227,6 +228,21 @@ function Invoke-Hooks {
     Write-Host '  core.hooksPath = .githooks (commit-msg validation enabled)'
 }
 
+function Invoke-StaticAnalysis {
+    # Opt-in Maven profile (ADR-0008 L2): SpotBugs + find-sec-bugs, PMD + alibaba p3c.
+    # Report only by default; -Dstatic-analysis.failOnViolation=true makes it blocking.
+    Write-Step 'static analysis (spotbugs + find-sec-bugs / pmd + p3c)'
+    $mavenArgs = @('-ntp', '-P', 'static-analysis', 'process-classes')
+    if ($Module) { $mavenArgs = @('-pl', $Module, '-am') + $mavenArgs }
+    Invoke-Maven $mavenArgs
+    & node (Join-Path $Root 'tools/static-analysis/report.mjs')
+    if ($LASTEXITCODE -ne 0) { Fail 'static analysis report failed.' }
+    $gateArgs = @((Join-Path $Root 'tools/checks/static-analysis.mjs'))
+    if ($UpdateBaseline) { $gateArgs += '--update-baseline' }
+    & node @gateArgs
+    if ($LASTEXITCODE -ne 0) { Fail 'static analysis ratchet failed: new violations vs baseline.' }
+}
+
 switch ($Command.ToLowerInvariant()) {
     'help' {
         Write-Host @'
@@ -245,6 +261,7 @@ fun-campus task runner
   build:web       production build for smart-admin-web
   build:app       h5 build for fun-campus-app
   hooks           install git commit-msg hook (core.hooksPath=.githooks)
+  static          spotbugs + find-sec-bugs / pmd + p3c   [-Module <name>] [-UpdateBaseline]
 '@
     }
     'doctor' { Invoke-Doctor }
@@ -261,5 +278,6 @@ fun-campus task runner
     'build:web' { Invoke-BuildWeb }
     'build:app' { Invoke-BuildApp }
     'hooks' { Invoke-Hooks }
+    'static' { Invoke-StaticAnalysis }
     default { Fail "unknown command '$Command'. Run: scripts\fc.ps1 help" }
 }

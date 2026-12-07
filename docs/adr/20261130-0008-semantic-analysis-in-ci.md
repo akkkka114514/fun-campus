@@ -34,7 +34,7 @@
 
 ## 决策
 
-**在 CI 增加独立的 `static-analysis` job，分三层；只有 L1 阻塞合并，L2/L3 只报告。**
+**在 CI 增加独立的 `static-analysis` job，分三层：L1/L2 阻塞「新增」，L3 只评论。**
 
 本地 `fc check` 的规则与耗时**完全不变**，不新增任何 Maven 插件依赖。
 
@@ -110,7 +110,7 @@ Error Prone + NullAway，挂在 `maven-compiler-plugin` 的 `compilerArgs`，**�
 
 ### 实施记录（2026-12-07）
 
-已落地 **L2**（只报告，不阻塞）：
+已落地 **L2**（阻塞「新增」，存量不阻塞）：
 
 - `pom.xml` 新增 opt-in profile `static-analysis`：SpotBugs 4.8.6.6 + find-sec-bugs 1.13.0、
   PMD 3.21.2（PMD 6.55）+ p3c-pmd 2.1.1，绑定 `process-classes`；
@@ -118,7 +118,13 @@ Error Prone + NullAway，挂在 `maven-compiler-plugin` 的 `compilerArgs`，**�
 - 配置集中在 `tools/static-analysis/`：`spotbugs-exclude.xml`、`pmd-ruleset.xml`、`report.mjs`。
 - 入口 `scripts\fc.ps1 static [-UpdateBaseline]`；ratchet 基线 `config/static-analysis-baseline.json`，
   比对逻辑 `tools/checks/static-analysis.mjs`（**不在 `fc check` 内**，保持门禁离线秒级）。
-- CI 新增 `static-analysis` job（`continue-on-error`，产物归档：两份 XML + SARIF + Markdown 报告）。
+- CI 新增 `static-analysis` job：**已去掉 `continue-on-error`**，ratchet 判定新增即失败并阻塞合并；
+  产物归档（两份 XML + SARIF + Markdown 报告）。
+- 为让阻塞可持续，2026-12-07 剔除了 6 条纯风格 PMD 规则（javadoc 强制 401、全小写包名 299、
+  @author 83、注释格式 55、枚举注释 36、集合容量 33）并豁免 `EI_EXPOSE_REP*`（402 条），
+  基线从 PMD 1108 / SpotBugs 556 降到 **201 / 154**。
+- 基线必须在 **LF 检出**（CI 同款）环境生成：PMD 的 `RemoveCommentedCodeRule` 对 CRLF 敏感，
+  Windows 本地会少报，导致基线偏低。
 
 尚未做：
 

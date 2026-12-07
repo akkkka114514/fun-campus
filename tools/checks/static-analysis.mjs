@@ -7,6 +7,14 @@
 // 用法：
 //   node tools/checks/static-analysis.mjs
 //   node tools/checks/static-analysis.mjs --update-baseline
+//
+// 生成基线务必在**与 CI 一致的行尾环境（LF）**下做：
+// PMD 的 RemoveCommentedCodeRule 对 CRLF 敏感，Windows 本地（CRLF 检出）会比 CI
+// 少报若干条，导致基线偏低、CI 的 ratchet 反而失败。
+// 推荐在干净克隆里生成：
+//   git clone <repo> /tmp/ci && cd /tmp/ci
+//   mvn -Pstatic-analysis process-classes
+//   node tools/checks/static-analysis.mjs --update-baseline
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

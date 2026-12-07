@@ -53,6 +53,8 @@ CI 必须 **阻塞合并**，且全流程目标 < 5 分钟；慢下来的门禁�
   `node tools/checks/all.mjs --only=java --update-legacy` 收缩清单，清单只会越来越小。
 - 管理端 Prettier 同理：全量格式检查目前不阻塞，只检查改动文件（`npm run format:check`）。
 - `config/static-analysis-baseline.json`：静态分析存量基线（按 `文件|规则` / `类|类型` 计数）。新问题会让 `fc static` 失败，澄清后执行 `fc static -UpdateBaseline` 收缩并提交。
+  **基线必须在 LF 行尾环境生成**（PMD 的 `RemoveCommentedCodeRule` 对 CRLF 敏感，Windows 本地会比 CI 少报，基线偏低会让 CI 的 ratchet 失败）；
+  推荐在干净克隆里生成，注意 `maven-pmd-plugin` 的 `analysisCache` 已关闭以保证可复现。
 
 ## 5. 门禁的元规则
 

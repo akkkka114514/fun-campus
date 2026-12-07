@@ -528,6 +528,9 @@
                             <targetJdk>17</targetJdk>
                             <includeTests>false</includeTests>
                             <linkXRef>false</linkXRef>
+                            <!-- 关闭 PMD 增量缓存：否则复用 target/pmd-cache 会跳过文件，
+                                 导致本地与 CI 的发现数不一致、基线不可复现 -->
+                            <analysisCache>false</analysisCache>
                             <printFailingErrors>true</printFailingErrors>
                             <failOnViolation>${static-analysis.failOnViolation}</failOnViolation>
                             <rulesets>
